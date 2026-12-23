@@ -1,0 +1,8 @@
+# Shared by every platform. tools/silver.py adds the object directory.
+# Feature flags must match the prebuilt engine: disable features at runtime (prefs, application.ini), not here.
+ac_add_options --enable-application=browser
+ac_add_options --enable-artifact-builds
+ac_add_options --with-branding=browser/branding/silver
+ac_add_options --disable-tests
+MOZ_DATA_REPORTING=
+MOZ_TELEMETRY_REPORTING=

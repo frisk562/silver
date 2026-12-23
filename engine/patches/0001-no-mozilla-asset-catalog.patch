@@ -1,0 +1,25 @@
+diff --git a/browser/app/macbuild/Contents/Info.plist.in b/browser/app/macbuild/Contents/Info.plist.in
+index 32f717fb38..1a85440c97 100644
+--- a/browser/app/macbuild/Contents/Info.plist.in
++++ b/browser/app/macbuild/Contents/Info.plist.in
+@@ -190,8 +190,6 @@
+ 	<string>@MAC_APP_NAME@ @APP_VERSION@</string>
+ 	<key>CFBundleIconFile</key>
+ 	<string>firefox.icns</string>
+-	<key>CFBundleIconName</key>
+-	<string>AppIcon</string>
+ 	<key>CFBundleIdentifier</key>
+ 	<string>@MOZ_MACBUNDLE_ID@</string>
+ 	<key>CFBundleInfoDictionaryVersion</key>
+diff --git a/browser/app/moz.build b/browser/app/moz.build
+index e0bcda1e3e..c4c7f19ad0 100644
+--- a/browser/app/moz.build
++++ b/browser/app/moz.build
+@@ -74,7 +74,6 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "cocoa":
+     extra_files = [
+         (f"{branding}/firefox.icns", "Resources/firefox.icns"),
+         (f"{branding}/document.icns", "Resources/document.icns"),
+-        (f"{branding}/Assets.car", "Resources/Assets.car"),
+     ]
+     if CONFIG["MOZ_UPDATER"]:
+         extra_files.append((
