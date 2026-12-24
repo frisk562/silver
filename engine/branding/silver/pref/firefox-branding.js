@@ -18,6 +18,9 @@ pref("startup.homepage_welcome_url", "");
 pref("startup.homepage_welcome_url.additional", "");
 pref("app.update.enabled", false);
 pref("app.update.auto", false);
+// Never ask Mozilla for updates: they would be Firefox, not Silver.
+pref("app.update.checkInstallTime", false);
+pref("app.update.url", "");
 pref("datareporting.healthreport.uploadEnabled", false);
 pref("datareporting.policy.dataSubmissionEnabled", false);
 pref("toolkit.telemetry.enabled", false);
