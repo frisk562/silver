@@ -10,25 +10,348 @@
  * Observer topics (data = profile id): "silver-profile-changed" (subject = window),
  * "silver-profiles-updated".
  */
+
+const { ContextualIdentityService } = ChromeUtils.importESModule(
+  "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs"
+);
+const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+  "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
+);
+const { SessionStore } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs"
+);
+const { AsyncShutdown } = ChromeUtils.importESModule(
+  "resource://gre/modules/AsyncShutdown.sys.mjs"
+);
+const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
+
+// Containers only accept fixed icon and color names. Silver's own icon and color live in our JSON.
+const CONTAINER_ICON = "fingerprint";
+const CONTAINER_COLORS = ["blue", "turquoise", "green", "yellow", "orange", "red", "pink", "purple"];
+const DEFAULT_PROFILE = { name: "Personal", icon: "\u{1F642}", color: "#4a90e2" };
+const BLANK_URIS = ["about:blank", "about:newtab", "about:home"];
+
+/** @type {Profile[]} */
+let profiles = [];
+let lastActive = null;
+const activeByWindow = new WeakMap();
+let saving = Promise.resolve();
+
+const storeDir = () => PathUtils.join(PathUtils.profileDir, "silver");
+const storePath = () => PathUtils.join(storeDir(), "profiles.json");
+const isPrivate = win => PrivateBrowsingUtils.isWindowPrivate(win);
+const sysPrincipal = () => Services.scriptSecurityManager.getSystemPrincipal();
+const notify = (topic, data, subject = null) => Services.obs.notifyObservers(subject, topic, data);
+const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+function localFile(path) {
+  const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+  file.initWithPath(path);
+  return file;
+}
+
+/** Synchronous read. Returns null when the file does not exist. */
+function readFileSync(path) {
+  const file = localFile(path);
+  if (!file.exists()) {
+    return null;
+  }
+  const stream = Cc["@mozilla.org/network/file-input-stream;1"].createInstance(Ci.nsIFileInputStream);
+  stream.init(file, -1, 0, 0);
+  try {
+    return NetUtil.readInputStreamToString(stream, stream.available(), { charset: "UTF-8" });
+  } finally {
+    stream.close();
+  }
+}
+
+/** Keeps a corrupt file as profiles.json.bak so nothing is lost. */
+function quarantine(path) {
+  try {
+    const bak = localFile(path + ".bak");
+    if (bak.exists()) {
+      bak.remove(false);
+    }
+    localFile(path).moveTo(null, "profiles.json.bak");
+  } catch (e) {
+    console.error("Silver: could not keep corrupt profiles.json as .bak", e);
+  }
+}
+
+function parseStore(text) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data?.profiles) || !data.profiles.length) {
+    throw new Error("profiles.json has no profiles");
+  }
+  for (const p of data.profiles) {
+    if (typeof p.id !== "string" || typeof p.name !== "string" || !Number.isInteger(p.containerId)) {
+      throw new Error("profiles.json has a bad profile entry");
+    }
+  }
+  return data;
+}
+
+/** Serialised writes. Each save snapshots the state now and writes after the previous one. */
+function save() {
+  const data = {
+    version: 1,
+    lastActive,
+    profiles: profiles.map(p => ({ ...p })),
+  };
+  saving = saving
+    .then(async () => {
+      await IOUtils.makeDirectory(storeDir(), { createAncestors: true });
+      await IOUtils.writeJSON(storePath(), data, { tmpPath: storePath() + ".tmp" });
+    })
+    .catch(e => console.error("Silver: could not save profiles", e));
+  return saving;
+}
+
+/** Tabs in container 0 count as the first profile's. */
+function ownerOf(tab) {
+  const uc = tab.userContextId ?? 0;
+  const owner = uc === 0 ? profiles[0] : profiles.find(p => p.containerId === uc);
+  return owner?.id ?? null;
+}
+
+function findProfile(id) {
+  return profiles.find(p => p.id === id) ?? null;
+}
+
+function createContainer(name) {
+  const color = CONTAINER_COLORS[profiles.length % CONTAINER_COLORS.length];
+  return ContextualIdentityService.create(name, CONTAINER_ICON, color).userContextId;
+}
+
 export const SilverProfiles = {
   /** Loads saved profiles synchronously; creates "Personal" on first run. */
-  init() {},
+  init() {
+    let data = null;
+    const path = storePath();
+    try {
+      const text = readFileSync(path);
+      if (text !== null) {
+        data = parseStore(text);
+      }
+    } catch (e) {
+      console.error("Silver: profiles.json is corrupt, starting fresh", e);
+      quarantine(path);
+      data = null;
+    }
+
+    profiles = [];
+    if (data) {
+      profiles = data.profiles.map(({ id, name, icon, color, containerId }) => ({
+        id, name, icon, color, containerId,
+      }));
+      lastActive = profiles.some(p => p.id === data.lastActive) ? data.lastActive : profiles[0].id;
+    } else {
+      const containerId = createContainer(DEFAULT_PROFILE.name);
+      const first = { id: newId(), ...DEFAULT_PROFILE, containerId };
+      profiles.push(first);
+      lastActive = first.id;
+    }
+    save();
+    AsyncShutdown.profileBeforeChange.addBlocker("Silver profiles", () => saving);
+  },
+
   /** Restores this window's active profile and makes new tabs open in its container. */
-  initWindow(win) {},
+  initWindow(win) {
+    if (isPrivate(win) || !win.gBrowser) {
+      return;
+    }
+    const gBrowser = win.gBrowser;
+    activeByWindow.set(win, lastActive);
+
+    const originalAddTab = gBrowser.addTab;
+    gBrowser.addTab = function (uri, options = {}) {
+      if (options.userContextId === undefined) {
+        const profile = SilverProfiles.active(win);
+        if (profile) {
+          options = { ...options, userContextId: profile.containerId };
+        }
+      }
+      return originalAddTab.call(gBrowser, uri, options);
+    };
+
+    // Replace a lone blank tab in container 0 with one in the active container.
+    const tabs = gBrowser.tabs;
+    const profile = SilverProfiles.active(win);
+    if (tabs.length === 1 && profile && (tabs[0].userContextId ?? 0) === 0) {
+      const old = tabs[0];
+      const spec = old.linkedBrowser.currentURI.spec;
+      if (BLANK_URIS.includes(spec)) {
+        gBrowser.addTab(spec, {
+          userContextId: profile.containerId,
+          triggeringPrincipal: sysPrincipal(),
+        });
+        gBrowser.removeTab(old, { animate: false });
+      }
+    }
+
+    // Restored windows get their profile back once session data is loaded.
+    win.addEventListener(
+      "SSWindowRestored",
+      () => {
+        const saved = SessionStore.getCustomWindowValue(win, "silver-active");
+        const id = findProfile(saved) ? saved : lastActive;
+        if (id) {
+          SilverProfiles.switchTo(win, id);
+        }
+      },
+      { once: true }
+    );
+  },
+
   /** @returns {Profile[]} in display order */
-  list() { return []; },
+  list() {
+    return profiles.map(p => ({ ...p }));
+  },
+
   /** @returns {Profile|null} */
-  get(id) { return null; },
+  get(id) {
+    const p = findProfile(id);
+    return p ? { ...p } : null;
+  },
+
   /** @returns {Profile|null} null for private windows */
-  active(win) { return null; },
+  active(win) {
+    if (!win || isPrivate(win)) {
+      return null;
+    }
+    const id = activeByWindow.get(win) ?? lastActive;
+    return SilverProfiles.get(id) ?? SilverProfiles.list()[0] ?? null;
+  },
+
   /** @returns {Profile} also creates the container */
-  create({ name, icon, color }) { throw new Error("not implemented"); },
+  create({ name, icon, color }) {
+    const profile = { id: newId(), name, icon, color, containerId: createContainer(name) };
+    profiles.push(profile);
+    save();
+    notify("silver-profiles-updated", profile.id);
+    return { ...profile };
+  },
+
   /** patch may hold name, icon, color */
-  update(id, patch) { throw new Error("not implemented"); },
+  update(id, patch) {
+    const profile = findProfile(id);
+    if (!profile) {
+      throw new Error(`no profile ${id}`);
+    }
+    for (const key of ["name", "icon", "color"]) {
+      if (patch[key] !== undefined) {
+        profile[key] = patch[key];
+      }
+    }
+    if (patch.name !== undefined) {
+      const identity = ContextualIdentityService.getPublicIdentities()
+        .find(i => i.userContextId === profile.containerId);
+      ContextualIdentityService.update(
+        profile.containerId,
+        profile.name,
+        identity?.icon ?? CONTAINER_ICON,
+        identity?.color ?? CONTAINER_COLORS[0]
+      );
+    }
+    save();
+    notify("silver-profiles-updated", profile.id);
+    return { ...profile };
+  },
+
   /** Closes its tabs, wipes its container's data. Refuses to remove the last one. @returns {Promise<void>} */
-  async remove(id) { throw new Error("not implemented"); },
-  switchTo(win, id) { throw new Error("not implemented"); },
-  containerId(id) { return this.get(id)?.containerId ?? 0; },
+  async remove(id) {
+    const profile = findProfile(id);
+    if (!profile) {
+      return;
+    }
+    if (profiles.length <= 1) {
+      throw new Error("Cannot remove the last profile");
+    }
+    const fallback = profiles.find(p => p.id !== id);
+
+    // Move any window showing this profile to another one first.
+    for (const win of Services.wm.getEnumerator("navigator:browser")) {
+      if (win.gBrowser && !isPrivate(win) && SilverProfiles.active(win)?.id === id) {
+        SilverProfiles.switchTo(win, fallback.id);
+      }
+    }
+    // Then close its tabs in every window.
+    for (const win of Services.wm.getEnumerator("navigator:browser")) {
+      if (!win.gBrowser) {
+        continue;
+      }
+      for (const tab of [...win.gBrowser.tabs]) {
+        if (ownerOf(tab) === id) {
+          win.gBrowser.removeTab(tab, { animate: false });
+        }
+      }
+    }
+
+    profiles = profiles.filter(p => p.id !== id);
+    if (lastActive === id) {
+      lastActive = profiles[0].id;
+    }
+    try {
+      ContextualIdentityService.remove(profile.containerId);
+    } catch (e) {
+      console.error("Silver: could not remove container", e);
+    }
+    Services.clearData.deleteDataFromOriginAttributesPattern({ userContextId: profile.containerId });
+    await save();
+    notify("silver-profiles-updated", id);
+  },
+
+  switchTo(win, id) {
+    const profile = findProfile(id);
+    if (!profile) {
+      throw new Error(`no profile ${id}`);
+    }
+    if (isPrivate(win)) {
+      return;
+    }
+    activeByWindow.set(win, id);
+    lastActive = id;
+    SessionStore.setCustomWindowValue(win, "silver-active", id);
+    save();
+
+    const gBrowser = win.gBrowser;
+    let target = gBrowser.tabs
+      .filter(t => ownerOf(t) === id)
+      .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
+    if (!target) {
+      target = gBrowser.addTab("about:blank", {
+        userContextId: profile.containerId,
+        triggeringPrincipal: sysPrincipal(),
+      });
+    }
+
+    // Select before hiding: the selected tab cannot be hidden.
+    if (target.hidden) {
+      gBrowser.showTab(target);
+    }
+    gBrowser.selectedTab = target;
+    for (const tab of gBrowser.tabs) {
+      if (ownerOf(tab) === id) {
+        if (tab.hidden) {
+          gBrowser.showTab(tab);
+        }
+      } else if (!tab.hidden && tab !== gBrowser.selectedTab) {
+        gBrowser.hideTab(tab);
+      }
+    }
+    notify("silver-profile-changed", id, win);
+  },
+
+  containerId(id) {
+    return SilverProfiles.get(id)?.containerId ?? 0;
+  },
+
   /** @returns {Profile|null} the profile that owns a tab */
-  forTab(tab) { return this.list().find(p => p.containerId === tab.userContextId) ?? null; },
+  forTab(tab) {
+    if (isPrivate(tab.ownerGlobal)) {
+      return null;
+    }
+    const id = ownerOf(tab);
+    return id ? SilverProfiles.get(id) : null;
+  },
 };
