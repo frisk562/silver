@@ -9,6 +9,8 @@
  * screen sharing), attribute "silver-keep-awake", or with unsaved form input.
  */
 
+const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+
 const CHECK_MS = 60 * 1000;
 const DIRTY_TIMEOUT_MS = 2000;
 const timers = new WeakMap();
@@ -30,6 +32,7 @@ function registerActor() {
       },
     },
     allFrames: true,
+    safeForUntrustedWebProcess: true,
   });
 }
 registerActor();
@@ -43,28 +46,40 @@ function withTimeout(promise, ms, fallback) {
   return Promise.race([promise.catch(() => fallback), timeout]).finally(() => clearTimeout(timer));
 }
 
+/** about:blank and about:srcdoc can host rich text editors. */
+function isEditableAbout(uri) {
+  return uri?.spec === "about:blank" || uri?.spec === "about:srcdoc";
+}
+
 /** Asks every frame of the tab whether it holds unsaved input. Failing to answer counts as dirty. */
 async function hasUnsavedInput(tab) {
   const bc = tab.linkedBrowser?.browsingContext;
   if (!bc) {
     return false;
   }
+  // Other about: and chrome: pages have no actor and count as clean. The top page is one of them when
+  // the tab shows such a page; about:blank and about:srcdoc frames can hold editors, so they are checked.
+  const topScheme = bc.currentWindowGlobal?.documentURI?.scheme;
+  const topSkipped = topScheme === "about" || topScheme === "chrome";
   const queries = [];
   for (const sub of bc.getAllBrowsingContextsInSubtree()) {
     const wg = sub.currentWindowGlobal;
     if (!wg) {
       continue;
     }
-    // about: and chrome: pages have no actor and count as clean.
     const scheme = wg.documentURI?.scheme;
-    if (scheme === "about" || scheme === "chrome") {
+    const skipped = scheme === "chrome" || (scheme === "about" && !isEditableAbout(wg.documentURI));
+    if (skipped) {
       continue;
     }
     let actor;
     try {
       actor = wg.getActor("SilverForm");
     } catch {
-      queries.push(Promise.resolve(true));
+      // No actor: clean only when the whole tab is a skipped page, otherwise fail safe.
+      if (!topSkipped) {
+        queries.push(Promise.resolve(true));
+      }
       continue;
     }
     queries.push(withTimeout(actor.sendQuery("dirty"), DIRTY_TIMEOUT_MS, true));
@@ -86,12 +101,15 @@ function inCall(tab) {
   if (tab._sharingState?.webRTC?.sharing) {
     return true;
   }
-  if (tab.linkedBrowser?.browsingContext?.currentWindowGlobal?.hasActivePeerConnections?.()) {
-    return true;
+  const bc = tab.linkedBrowser?.browsingContext;
+  for (const sub of bc?.getAllBrowsingContextsInSubtree() ?? []) {
+    if (sub.currentWindowGlobal?.hasActivePeerConnections?.()) {
+      return true;
+    }
   }
   try {
     const { webrtcUI } = ChromeUtils.importESModule("resource:///modules/webrtcUI.sys.mjs");
-    const state = webrtcUI.getCombinedStateForBrowser?.(tab.linkedBrowser);
+    const state = bc && webrtcUI.getCombinedStateForBrowser?.(bc);
     if (state && (state.camera || state.microphone || state.screen)) {
       return true;
     }
@@ -169,7 +187,8 @@ export const SilverSuspender = {
       return false;
     }
     await gBrowser.prepareDiscardBrowser(tab);
-    if (tab.selected) {
+    // Input or audio may have started while preparing, so run every check again.
+    if (!(await SilverSuspender.canSuspend(tab)).ok) {
       return false;
     }
     gBrowser.discardBrowser(tab);
