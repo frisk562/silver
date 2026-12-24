@@ -9,7 +9,7 @@
  * Dispatches "silver-tabs-changed" on Services.obs (subject = window, data = profileId).
  */
 
-import { SilverProfiles } from "./SilverProfiles.sys.mjs";
+import { SilverProfiles } from "resource://silver/core/SilverProfiles.sys.mjs";
 
 const { SessionStore } = ChromeUtils.importESModule(
   "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs"
@@ -63,8 +63,6 @@ class TabModel {
   #handlers = null;
   // False while the window restores its session: saved data is incomplete until SSWindowRestored.
   #ready = false;
-  // Tabs whose saved state was loaded (restored, or created while ready). Only these are written.
-  #known = new WeakSet();
 
   constructor(win) {
     this.#win = win;
@@ -169,7 +167,6 @@ class TabModel {
   /** Puts a tab or folder into a target list at an index (end if null), setting tab state. */
   #place(pid, target, w, index) {
     if (w.tab) {
-      this.#known.add(w.tab);
       const d = this.#data(w.tab);
       d.pinned = target.pinned === true;
       d.folderId = target.pinned || !target.folderId ? null : target.folderId;
@@ -189,8 +186,7 @@ class TabModel {
       this.#setOrder(this.#itemsFor(pid, target));
     }
     for (const tab of this.#tabsOf(pid)) {
-      // Tabs whose state is not loaded yet must not be overwritten with defaults.
-      if (this.#known.has(tab) && !tab.hasAttribute("pending")) this.#save(tab);
+      this.#save(tab);
     }
     this.#saveFolders();
     this.#changed(pid);
@@ -233,7 +229,6 @@ class TabModel {
   }
 
   #restored(tab) {
-    this.#known.add(tab);
     this.#cache.delete(tab);
     this.#apply(tab);
     if (!this.#ready) return;
@@ -332,7 +327,6 @@ class TabModel {
   }
 
   setKeepAwake(tab, on) {
-    this.#known.add(tab);
     const d = this.#data(tab);
     d.keepAwake = !!on;
     tab.toggleAttribute(KEEP_AWAKE, d.keepAwake);
