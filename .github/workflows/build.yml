@@ -3,7 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
 # Builds and tests Silver on macOS (Apple Silicon, Intel) and Windows x64.
-# Note: the Windows job fails at `silver.py all` until assemble() supports Windows.
+# The engine checkout and object folder live in SILVER_CACHE, outside the repo.
 
 name: build
 

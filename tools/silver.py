@@ -46,7 +46,7 @@ def sync():
         jar.writelines(f"  silver/{f} (src/{f})\n" for f in files)
     for p in sorted((ENGINE / "patches").glob("*.patch")):
         sh("git", "apply", p, cwd=SRC)
-    (CACHE / "mozconfig").write_text((ENGINE / "mozconfig.common").read_text() + f"\nmk_add_options MOZ_OBJDIR={OBJ}\n")
+    (CACHE / "mozconfig").write_text((ENGINE / "mozconfig.common").read_text() + f"\nmk_add_options MOZ_OBJDIR={OBJ.as_posix()}\n")
 
 def build():
     sh(sys.executable, SRC / "mach", "--no-interactive", "build", cwd=SRC, env=ENV)

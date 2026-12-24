@@ -36,6 +36,12 @@ def ico(cache, sizes=(16, 24, 32, 48, 64, 256)):
         data += d
     return head + data
 
+def bmp(w, h, rgb=(236, 238, 241)):
+    row = bytes(reversed(rgb)) * w
+    row += b"\0" * (-len(row) % 4)
+    return (struct.pack("<2sIHHI", b"BM", 54 + len(row) * h, 0, 0, 54)
+            + struct.pack("<IiiHHIIiiII", 40, w, h, 1, 24, 0, len(row) * h, 2835, 2835, 0, 0) + row * h)
+
 def main(dest):
     d = Path(dest); memo = {}
     def get(n, private=False):
@@ -48,6 +54,9 @@ def main(dest):
     for f in ("firefox", "document", "disk"): (d / f"{f}.icns").write_bytes(icns(get))
     for f in ("firefox", "firefox64", "document", "document_pdf", "newtab", "newwindow"): (d / f"{f}.ico").write_bytes(ico(get))
     (d / "pbmode.ico").write_bytes(ico(lambda n: get(n, True)))
+    # Only have to exist for the engine build; our own installer does not show them.
+    for f, w, h in (("wizHeader", 150, 57), ("wizHeaderRTL", 150, 57), ("wizWatermark", 164, 314)):
+        (d / f"{f}.bmp").write_bytes(bmp(w, h))
     c = d / "content"
     for name, n, p in (("about.png", 192, 0), ("about-logo.png", 192, 0), ("about-logo@2x.png", 384, 0),
                        ("about-logo-private.png", 192, 1), ("about-logo-private@2x.png", 384, 1)):
