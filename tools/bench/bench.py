@@ -15,7 +15,8 @@ Growth mode: one browser per run and profile. The first N pages of pages.txt are
 After the largest count, the browser idles for --idle-minutes and is measured again as "idle". Silver
 suspends background tabs after 10 minutes, checking once a minute, so "idle" only shows the full benefit from about 12 minutes.
 
-Each browser gets a fresh temporary profile. Only processes this script started are ever closed.
+Each browser gets a fresh temporary profile. Marionette's own test settings are switched off, so Silver runs with
+the defaults people get, including tracker blocking. Only processes this script started are ever closed.
 """
 import argparse
 import datetime
@@ -106,7 +107,7 @@ class SilverDriver:
     def __init__(self):
         self.profile = tempfile.mkdtemp(prefix="silver-bench-")
         (Path(self.profile) / "user.js").write_text(
-            "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in {**PREFS, **self.prefs}.items()))
+            "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in {**PREFS, "remote.prefs.recommended": False, **self.prefs}.items()))
         self.version = app_version(APP)
         self.browser = Browser(self.profile, headed=True, built=True)
         self.pid = self.browser.proc.pid

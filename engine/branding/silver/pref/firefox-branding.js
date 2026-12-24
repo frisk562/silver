@@ -9,6 +9,10 @@ pref("general.useragent.compatMode.firefox", true);
 // One spare content process instead of three: about 40 MB less at startup.
 pref("dom.ipc.processPrelaunch.fission.number", 1);
 
+// Block known trackers in every window, not only private ones. Fewer processes, much less memory.
+// Can be switched off per site with the shield in the address bar.
+pref("privacy.trackingprotection.enabled", true);
+
 pref("startup.homepage_override_url", "");
 pref("startup.homepage_welcome_url", "");
 pref("startup.homepage_welcome_url.additional", "");
