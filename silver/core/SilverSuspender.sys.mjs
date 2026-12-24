@@ -181,7 +181,7 @@ export const SilverSuspender = {
 
   /** @returns {Promise<boolean>} true if it was unloaded */
   async suspend(tab) {
-    const gBrowser = tab.ownerGlobal.gBrowser;
+    const gBrowser = tab.ownerDocument.defaultView.gBrowser;
     const { ok } = await SilverSuspender.canSuspend(tab);
     if (!ok) {
       return false;

@@ -30,14 +30,14 @@ Unicode true
 Name "${APP_NAME}"
 OutFile "${OUTFILE}"
 RequestExecutionLevel user
-InstallDir "$LOCALAPPDATA\Programs\Silver"
-InstallDirRegKey HKCU "${UNINST_KEY}" "InstallLocation"
+; Fixed on purpose: install and uninstall delete this whole folder, so it must never be one the user picked.
+!define FIXED_DIR "$LOCALAPPDATA\Programs\Silver"
+InstallDir "${FIXED_DIR}"
 SetCompressor /SOLID lzma
 ShowInstDetails show
 
 !include "LogicLib.nsh"
 
-Page directory
 Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
@@ -60,15 +60,18 @@ FunctionEnd
 
 Function .onInit
   SetShellVarContext current
+  StrCpy $INSTDIR "${FIXED_DIR}"
   Call CheckRunning
 FunctionEnd
 
 Function un.onInit
   SetShellVarContext current
+  StrCpy $INSTDIR "${FIXED_DIR}"
   Call un.CheckRunning
 FunctionEnd
 
 Section "Silver"
+  RMDir /r "$INSTDIR" ; drop files of an older version
   SetOutPath "$INSTDIR"
   File /r "${APPDIR}\*.*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -80,10 +83,10 @@ Section "Silver"
   ; the user makes it the default in Windows Settings.
   WriteRegStr HKCU "Software\Classes\${URL_PROGID}" "" "Silver URL"
   WriteRegStr HKCU "Software\Classes\${URL_PROGID}\DefaultIcon" "" "$INSTDIR\${EXE_NAME},0"
-  WriteRegStr HKCU "Software\Classes\${URL_PROGID}\shell\open\command" "" '"$INSTDIR\${EXE_NAME}" "%1"'
+  WriteRegStr HKCU "Software\Classes\${URL_PROGID}\shell\open\command" "" '"$INSTDIR\${EXE_NAME}" -osint -url "%1"'
   WriteRegStr HKCU "Software\Classes\${HTML_PROGID}" "" "Silver HTML Document"
   WriteRegStr HKCU "Software\Classes\${HTML_PROGID}\DefaultIcon" "" "$INSTDIR\${EXE_NAME},0"
-  WriteRegStr HKCU "Software\Classes\${HTML_PROGID}\shell\open\command" "" '"$INSTDIR\${EXE_NAME}" "%1"'
+  WriteRegStr HKCU "Software\Classes\${HTML_PROGID}\shell\open\command" "" '"$INSTDIR\${EXE_NAME}" -osint -url "%1"'
 
   WriteRegStr HKCU "${CLIENT_KEY}" "" "Silver"
   WriteRegStr HKCU "${CLIENT_KEY}\DefaultIcon" "" "$INSTDIR\${EXE_NAME},0"

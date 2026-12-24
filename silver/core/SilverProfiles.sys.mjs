@@ -23,6 +23,7 @@ const { SessionStore } = ChromeUtils.importESModule(
 const { AsyncShutdown } = ChromeUtils.importESModule(
   "resource://gre/modules/AsyncShutdown.sys.mjs"
 );
+const { SilverStore } = ChromeUtils.importESModule("resource://silver/core/SilverStore.sys.mjs");
 const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
 
 // Containers only accept fixed icon and color names. Silver's own icon and color live in our JSON.
@@ -189,6 +190,14 @@ export const SilverProfiles = {
       }
     }
 
+    // Selecting another profile's tab (from a link, extension or shortcut) switches to that profile.
+    gBrowser.tabContainer.addEventListener("TabSelect", () => {
+      const owner = ownerOf(gBrowser.selectedTab);
+      if (owner && owner !== SilverProfiles.active(win)?.id) {
+        SilverProfiles.switchTo(win, owner);
+      }
+    });
+
     // Restored windows get their profile back once session data is loaded.
     win.addEventListener(
       "SSWindowRestored",
@@ -296,7 +305,16 @@ export const SilverProfiles = {
     } catch (e) {
       console.error("Silver: could not remove container", e);
     }
-    Services.clearData.deleteDataFromOriginAttributesPattern({ userContextId: profile.containerId });
+    const failed = await new Promise(resolve =>
+      Services.clearData.deleteDataFromOriginAttributesPattern(
+        { userContextId: profile.containerId },
+        { onDataDeleted: resolve }
+      )
+    );
+    if (failed) {
+      console.error("Silver: some data of a removed profile could not be deleted", failed);
+    }
+    await SilverStore.destroy(id);
     await save();
     notify("silver-profiles-updated", id);
   },
@@ -348,7 +366,7 @@ export const SilverProfiles = {
 
   /** @returns {Profile|null} the profile that owns a tab */
   forTab(tab) {
-    if (isPrivate(tab.ownerGlobal)) {
+    if (isPrivate(tab.ownerDocument.defaultView)) {
       return null;
     }
     const id = ownerOf(tab);

@@ -2,9 +2,11 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
-"""Silver build driver: fetch | sync | build | assemble | run | all"""
+"""Silver build driver: fetch | sync | build | assemble | package | run | all"""
 import json, os, platform, plistlib, shutil, subprocess, sys
 from pathlib import Path
+
+from package import mac, windows
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = ROOT / "engine"
@@ -12,7 +14,7 @@ VER = json.loads((ENGINE / "version.json").read_text())
 CACHE = Path(os.environ.get("SILVER_CACHE", Path.home() / ".cache" / "silver"))
 SRC = CACHE / f"firefox-{VER['firefox']}"
 OBJ = CACHE / f"obj-{platform.system().lower()}-{platform.machine().lower()}"
-DIST = ROOT / "dist"
+DIST = Path(os.environ.get("SILVER_DIST", ROOT / "dist"))
 ENV = {**os.environ, "MOZCONFIG": str(CACHE / "mozconfig"), "MOZBUILD_STATE_PATH": str(CACHE / "mozbuild"),
        "MACH_NO_TERMINAL_FOOTER": "1"}
 
@@ -50,8 +52,9 @@ def build():
     sh(sys.executable, SRC / "mach", "--no-interactive", "build", cwd=SRC, env=ENV)
 
 def assemble():
-    if platform.system() != "Darwin":
-        sys.exit("assemble: only macOS so far; Windows lands in wave 1")
+    if platform.system() == "Windows":
+        print(windows.assemble(OBJ, DIST, ENGINE))
+        return
     built = next(p for p in (OBJ / "dist").glob("*.app"))
     app = DIST / "Silver.app"
     shutil.rmtree(app, ignore_errors=True)
@@ -72,11 +75,17 @@ def assemble():
     sh("codesign", "--force", "--deep", "--sign", "-", app)
     print(app)
 
+def package():
+    if platform.system() == "Windows":
+        print(windows.package(DIST / "Silver", DIST, VER["firefox"]))
+    else:
+        print(mac.package(DIST / "Silver.app", DIST, platform.machine()))
+
 def run():
-    sh(DIST / "Silver.app/Contents/MacOS/silver", *sys.argv[2:])
+    sh(DIST / ("Silver/silver.exe" if platform.system() == "Windows" else "Silver.app/Contents/MacOS/silver"), *sys.argv[2:])
 
 def all():
     fetch(); sync(); build(); assemble()
 
 if __name__ == "__main__":
-    {f.__name__: f for f in (fetch, sync, build, assemble, run, all)}[sys.argv[1] if len(sys.argv) > 1 else "all"]()
+    {f.__name__: f for f in (fetch, sync, build, assemble, package, run, all)}[sys.argv[1] if len(sys.argv) > 1 else "all"]()

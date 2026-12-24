@@ -13,3 +13,4 @@ Lightweight desktop browser: a Firefox/Gecko fork for macOS and Windows. Read PL
 - Ask the user before creating or pushing to any remote repo.
 - Tests: `python3 tests/run.py [files]` runs `tests/app/*.js` inside the built browser using this checkout's `silver/` sources, so no build is needed. From a worktree: `SILVER_APP="$HOME/.cache/silver/Silver.app/Contents/MacOS/silver" python3 tests/run.py <file>`. Read the docstring in `tests/run.py` first.
 - `silver/` code loads as `resource://silver/<path>`. `core/SilverStartup.sys.mjs` wires modules together.
+- Firefox 162 has no `node.ownerGlobal`: use `node.ownerDocument.defaultView`. `setTimeout` in `.sys.mjs` comes from `resource://gre/modules/Timer.sys.mjs`. Test content actors with `--built`; content processes cannot read sources from a checkout.

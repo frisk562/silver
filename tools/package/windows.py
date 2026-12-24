@@ -170,7 +170,8 @@ def replace_resources(exe, resources):
 
             @PNAME
             def on_name(h, t, name, p, _names=names):
-                _names.append(name)
+                # Small values are numeric ids; others point to text that dies with the module, so copy it.
+                _names.append(name if (name or 0) < 0x10000 else ctypes.create_unicode_buffer(ctypes.wstring_at(name)))
                 return True
 
             k32.EnumResourceNamesW(module, rtype, on_name, None)
