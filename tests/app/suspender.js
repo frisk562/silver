@@ -1,4 +1,5 @@
 // prefs: {"media.autoplay.default": 0, "media.autoplay.blocking_policy": 0, "media.navigator.streams.fake": true, "media.navigator.permission.disabled": true, "media.navigator.permission.fake": true}
+// built-only
 const { SilverSuspender } = imp("core/SilverSuspender.sys.mjs");
 const home = gBrowser.selectedTab;
 const pending = t => t.hasAttribute("pending") || !t.linkedPanel;
@@ -46,11 +47,18 @@ assert.equal(await reasonOf(sel), "selected", "selected reason");
 gBrowser.selectedTab = home;
 
 // 3. Playing audio.
-const audio = await background(BASE + "/suspend-audio.html");
-await waitFor(() => audio.soundPlaying, "audio tab plays sound");
-await SilverSuspender.check(window, Date.now() + LATER);
-assert.ok(!pending(audio), "playing tab was kept");
-assert.equal(await reasonOf(audio), "audio", "audio reason");
+const outputs = window.windowUtils.audioDevices(Ci.nsIDOMWindowUtils.AUDIO_OUTPUT);
+const hasSound = Array.from({ length: outputs.length }, (_, i) => outputs.queryElementAt(i, Ci.nsIAudioDeviceInfo))
+  .some(d => d.state === Ci.nsIAudioDeviceInfo.STATE_ENABLED);
+if (hasSound) {
+  const audio = await background(BASE + "/suspend-audio.html");
+  await waitFor(() => audio.soundPlaying, "audio tab plays sound");
+  await SilverSuspender.check(window, Date.now() + LATER);
+  assert.ok(!pending(audio), "playing tab was kept");
+  assert.equal(await reasonOf(audio), "audio", "audio reason");
+} else {
+  note("no sound device here, so the audio exception was NOT tested");
+}
 
 // 4. Keep awake attribute.
 const awake = await background(BASE + "/suspend-idle.html?awake");

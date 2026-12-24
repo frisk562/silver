@@ -9,8 +9,10 @@
 SILVER_APP picks the browser executable. --built uses the UI code inside the app instead of silver/.
 A test is the body of an async function with chrome privileges, run in a browser window.
 Available: window, gBrowser, Services, assert, imp(path), openTab(url, userContextId), waitFor(fn), sleep(ms),
-BASE (local http server: /form.html, /set?name=value, /cookies). A line "// ---restart---" quits
+BASE (local http server: /form.html, /set?name=value, /cookies),
+note(text) prints a remark, e.g. about a part that this machine cannot test. A line "// ---restart---" quits
 and restarts the browser with the same data. Prefs: a first line like // prefs: {"a.b": 1}
+A line "// built-only" always uses the built UI: page processes cannot load sources from a checkout.
 """
 import json, os, platform, re, shutil, socket, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -38,6 +40,7 @@ const openTab = async (url, userContextId = 0) => {
   await waitFor(() => !t.hasAttribute("busy") && t.linkedBrowser.currentURI.spec === url, "load " + url);
   return t;
 };
+const __notes = [], note = text => __notes.push(text);
 const assert = {
   ok(v, m = "expected truthy") { if (!v) throw new Error(m + ` (got ${v})`); },
   equal(a, b, m = "") { a = JSON.stringify(a); b = JSON.stringify(b); if (a !== b) throw new Error(`${m} expected ${b}, got ${a}`); },
@@ -45,7 +48,7 @@ const assert = {
 };
 (async () => {
 """
-POSTLUDE = "\n})().then(() => __done(null), e => __done(`${e}\\n${e?.stack ?? ''}`));"
+POSTLUDE = "\n})().then(() => __done({ notes: __notes }), e => __done({ notes: __notes, error: `${e}\\n${e?.stack ?? ''}` }));"
 
 class Pages(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -114,6 +117,7 @@ class Browser:
 
 def run_test(path, base, headed, built):
     source = path.read_text(encoding="utf-8")
+    built = built or bool(re.search(r"^// built-only", source, flags=re.M))
     prefs = dict(PREFS)
     if m := re.match(r"//\s*prefs:\s*(\{.*\})", source): prefs.update(json.loads(m[1]))
     profile = tempfile.mkdtemp(prefix="silver-test-")
@@ -123,7 +127,9 @@ def run_test(path, base, headed, built):
         for part in re.split(r"^// ---restart---.*$", source, flags=re.M):
             browser = Browser(profile, headed, built)
             try:
-                error = browser.run(PRELUDE + part + POSTLUDE, base)
+                result = browser.run(PRELUDE + part + POSTLUDE, base)
+                error = result.get("error")
+                for text in result["notes"]: print(f"NOTE {path.stem}: {text}", flush=True)
             except RuntimeError as e:
                 error = str(e)
             finally:

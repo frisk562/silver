@@ -101,11 +101,12 @@ def app_version(exe_path):
 
 class SilverDriver:
     name = "silver"
+    prefs = {}  # from --pref, to try out settings
 
     def __init__(self):
         self.profile = tempfile.mkdtemp(prefix="silver-bench-")
         (Path(self.profile) / "user.js").write_text(
-            "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in PREFS.items()))
+            "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in {**PREFS, **self.prefs}.items()))
         self.version = app_version(APP)
         self.browser = Browser(self.profile, headed=True, built=True)
         self.pid = self.browser.proc.pid
@@ -271,8 +272,10 @@ def main():
     parser.add_argument("--settle", type=float, default=30, help="seconds to wait after the last page loads")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--page-timeout", type=float, default=45, help="seconds to wait for each page")
+    parser.add_argument("--pref", action="append", default=[], metavar="NAME=JSON", help="extra Silver pref, e.g. a.b=true")
     parser.add_argument("--json", help="write results to this file")
     args = parser.parse_args()
+    SilverDriver.prefs = {k: json.loads(v) for k, v in (p.split("=", 1) for p in args.pref)}
 
     counts = sorted({int(x) for x in args.tabs.split(",") if x.strip()})
     pages = [line.strip() for line in (HERE / "pages.txt").read_text().splitlines()

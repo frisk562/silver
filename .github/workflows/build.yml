@@ -34,7 +34,7 @@ jobs:
       matrix:
         include:
           - label: macos-arm64
-            os: macos-15
+            os: macos-latest
             cache_root: '~/silver-cache'
           - label: macos-x64
             os: macos-15-intel
@@ -52,9 +52,9 @@ jobs:
           git config --system core.longpaths true
           git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -85,7 +85,7 @@ jobs:
       # them would exceed the 10 GB cache limit across three systems, and the
       # toolchains are the expensive part to re-download.
       - name: Restore toolchain cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ matrix.cache_root }}/mozbuild
           key: silver-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/version.json') }}
@@ -110,7 +110,7 @@ jobs:
         run: python tools/silver.py package
 
       - name: Upload installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: silver-${{ matrix.label }}
           path: |
@@ -126,7 +126,7 @@ jobs:
 
       - name: Upload build logs (failure)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: silver-${{ matrix.label }}-build-logs
           path: ${{ runner.temp }}/build-logs

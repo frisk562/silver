@@ -1,0 +1,130 @@
+{
+  "date": "2026-12-24T12:10:28",
+  "os": "Darwin 27.0.0 arm64",
+  "versions": {
+    "silver": "162.0.2",
+    "chrome": "Chrome/159.0.8154.113"
+  },
+  "settle": 30,
+  "idle_minutes": 12,
+  "page_timeout": 45,
+  "tab_counts": [
+    1,
+    10,
+    30
+  ],
+  "results": [
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 1,
+      "state": "loaded",
+      "tabs_opened": 1,
+      "tabs_loaded": 1,
+      "tabs_unloaded": 0,
+      "pages_failed": [],
+      "processes": 11,
+      "bytes": 895639384,
+      "mb": 854.1
+    },
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 10,
+      "state": "loaded",
+      "tabs_opened": 10,
+      "tabs_loaded": 10,
+      "tabs_unloaded": 0,
+      "pages_failed": [],
+      "processes": 23,
+      "bytes": 1932610584,
+      "mb": 1843.1
+    },
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 30,
+      "state": "loaded",
+      "tabs_opened": 30,
+      "tabs_loaded": 30,
+      "tabs_unloaded": 0,
+      "pages_failed": [],
+      "processes": 89,
+      "bytes": 6078867840,
+      "mb": 5797.3
+    },
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 30,
+      "state": "idle",
+      "tabs_opened": 30,
+      "tabs_loaded": 30,
+      "tabs_unloaded": 29,
+      "pages_failed": [],
+      "processes": 12,
+      "bytes": 1093479640,
+      "mb": 1042.8
+    },
+    {
+      "browser": "chrome",
+      "version": "Chrome/159.0.8154.113",
+      "run": 1,
+      "tabs": 1,
+      "state": "loaded",
+      "tabs_opened": 1,
+      "tabs_loaded": 1,
+      "tabs_unloaded": null,
+      "pages_failed": [],
+      "processes": 11,
+      "bytes": 362083792,
+      "mb": 345.3
+    },
+    {
+      "browser": "chrome",
+      "version": "Chrome/159.0.8154.113",
+      "run": 1,
+      "tabs": 10,
+      "state": "loaded",
+      "tabs_opened": 10,
+      "tabs_loaded": 10,
+      "tabs_unloaded": null,
+      "pages_failed": [],
+      "processes": 20,
+      "bytes": 1004596728,
+      "mb": 958.1
+    },
+    {
+      "browser": "chrome",
+      "version": "Chrome/159.0.8154.113",
+      "run": 1,
+      "tabs": 30,
+      "state": "loaded",
+      "tabs_opened": 30,
+      "tabs_loaded": 30,
+      "tabs_unloaded": null,
+      "pages_failed": [],
+      "processes": 87,
+      "bytes": 4496109528,
+      "mb": 4287.8
+    },
+    {
+      "browser": "chrome",
+      "version": "Chrome/159.0.8154.113",
+      "run": 1,
+      "tabs": 30,
+      "state": "idle",
+      "tabs_opened": 30,
+      "tabs_loaded": 30,
+      "tabs_unloaded": null,
+      "pages_failed": [],
+      "processes": 84,
+      "bytes": 4310002184,
+      "mb": 4110.3
+    }
+  ]
+}

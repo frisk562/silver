@@ -6,6 +6,9 @@
 // Gecko's own compatibility mode; Silver is always named.
 pref("general.useragent.compatMode.firefox", true);
 
+// One spare content process instead of three: about 40 MB less at startup.
+pref("dom.ipc.processPrelaunch.fission.number", 1);
+
 pref("startup.homepage_override_url", "");
 pref("startup.homepage_welcome_url", "");
 pref("startup.homepage_welcome_url.additional", "");
