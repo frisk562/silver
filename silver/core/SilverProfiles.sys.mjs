@@ -124,6 +124,29 @@ function createContainer(name) {
   return ContextualIdentityService.create(name, CONTAINER_ICON, color).userContextId;
 }
 
+/** Gecko's clean-up by container skips service workers, so they are unregistered one by one. */
+async function removeServiceWorkers(containerId) {
+  const swm = Cc["@mozilla.org/serviceworkers/manager;1"].getService(Ci.nsIServiceWorkerManager);
+  const all = swm.getAllRegistrations();
+  for (let i = 0; i < all.length; i++) {
+    const info = all.queryElementAt(i, Ci.nsIServiceWorkerRegistrationInfo);
+    if (info.principal.userContextId !== containerId) {
+      continue;
+    }
+    const ok = await new Promise(resolve => {
+      const callback = {
+        QueryInterface: ChromeUtils.generateQI(["nsIServiceWorkerUnregisterCallback"]),
+        unregisterSucceeded: resolve,
+        unregisterFailed: () => resolve(false),
+      };
+      swm.unregister(info.principal, callback, info.scope);
+    });
+    if (!ok) {
+      console.error("Silver: a service worker of a removed profile could not be removed");
+    }
+  }
+}
+
 export const SilverProfiles = {
   /** Loads saved profiles synchronously; creates "Personal" on first run. */
   init() {
@@ -326,6 +349,7 @@ export const SilverProfiles = {
         { onDataDeleted: resolve }
       )
     );
+    await removeServiceWorkers(profile.containerId);
     if (failed) {
       console.error("Silver: some data of a removed profile could not be deleted", failed);
     }
