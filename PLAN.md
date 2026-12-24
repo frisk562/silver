@@ -53,6 +53,8 @@ SilverStore.for(profileId): addVisit({url,title,time}) searchHistory(q,limit) re
 SilverTabs(win): tree(profileId) pin(tab,bool) move(tab,{folderId,index}) createFolder({name,index})
   updateFolder(id,patch) removeFolder(id) setKeepAwake(tab,bool)       // "silver-tabs-changed"
 SilverSuspender: start(win) suspend(tab) canSuspend(tab) -> {ok,reason} onProfileInactive(profileId)
+SilverSuspender.unload(tab,{force}) -> {ok,reason}                     // by hand; see "Feature requests"
+SilverKeys: register({id,label,default,run}) list() set(id,keys) -> {ok,conflict} reset(id)   // "silver-keys-changed"
 SilverSearch.query(win,text) -> [{kind:"tab"|"history"|"bookmark"|"google",title,url,score,tab?}]
 Platform: accelKey, titlebarButtons(win), windowClasses(win)           // mac.mjs and win.mjs export the same names
 ```
@@ -74,16 +76,39 @@ I first add the `silver/` mount, interface stubs and test runner. Every task own
 **Wave 2: interface (8 agents)**
 | # | Task | Owns | Proof |
 |---|---|---|---|
-| 8 | Sidebar with drag to reorder | ui/sidebar | drag changes the model order |
+| 8 | Sidebar with drag to reorder; "Unload tab" in the tab menu; quiet marker on unloaded tabs | ui/sidebar | drag changes the model order; marker appears on unload and goes when the tab reloads |
 | 9 | Swipe, Shift+scroll, snapping | ui/swipe | synthetic gestures; no back/forward or scroll |
 | 10 | Search and command palette | core/SilverSearch, ui/palette | ranks all four sources |
 | 11 | Profile icons, editor, Google onboarding | ui/profiles | opens sign-in in the right container |
 | 12 | History recording, history/bookmark panels, address bar suggestions | ui/library | private windows record nothing |
-| 13 | Shortcuts and native window style | platform/ | shortcut table per OS |
+| 13 | Shortcuts, editable in settings, and native window style | platform/, core/SilverKeys, ui/keys | shortcut table per OS; a changed shortcut works at once and after restart |
 | 14 | Tester: profile leak suite | tests/app/leaks | cookies, localStorage, IndexedDB, cache, service workers, permissions, history |
 | 15 | Reviewer, after merge | nothing (read-only) | findings that I fix |
 
 **Then:** I run the full must-have check and benchmark, and hand you the Windows checklist. Nice-to-haves (split view, auto-archive, ad blocking, extensions) follow only if you say so, and would go past 15 agents or be done by me.
+
+## Feature requests (owner's dev doc, read 2026-12-24)
+The doc is still growing: the lead rereads it before writing the briefs of each wave.
+
+**Custom keybinds: wave 2, task 13.** Every shortcut (history, new tab and so on) can be changed in settings. All shortcuts go through `SilverKeys`, so nothing hard-codes its own. It warns about clashes and can reset to the defaults. Quick Access uses it for its per-site shortcuts.
+
+**Manual unloading: wave 2, task 8; the lead adds `unload` to the suspender first.**
+- Any tab can be unloaded by hand. Unloaded tabs, by hand or automatic, reload when selected and carry a small, quiet marker.
+- Today `suspend(tab)` refuses the selected tab and every exception. By hand, the selected tab first hands over to a neighbour, and "keep awake" is ignored. With audio, a call or unsaved input, Silver asks before unloading.
+
+**Quick Access: wave 3, after sidebar and profiles exist.** Small floating panels inside the window for sites in constant use. Before any code: check the finished sidebar, profiles and suspension, show a short plan with conflicts, then **stop for approval**. Same subagent workflow.
+- *Sidebar:* row of icons, movable to top or bottom, or hidden (shortcuts only). Add by URL, by "Add current site to Quick Access" or by dragging a tab in. Rename, reorder, edit, remove, change icon. Click opens, click again hides. A customizable shortcut per site.
+- *Panel:* floats above the page, never an OS window (not in Dock, taskbar or app switcher). Drag by title bar, resize from every edge and corner, always inside the window, also when that shrinks. Size and position remembered per site, across restarts. Buttons: back, reload, open as full tab, pin, hide. Unpinned panels hide on an outside click or Esc, unless the site uses Esc; pinned ones stay. One panel at a time, with a setting for several. Real browser views, not iframes. Popups, sign-in windows, downloads, uploads, copy/paste and permission prompts work.
+- *Always active:* loaded in the background after launch, one at a time. Hiding never reloads, suspends or unloads. Exempt from every suspension and memory rule, also on profile switch. After a crash: one automatic reload, then a retry button. One live copy across windows, which moves to the window where it is opened. Memory per site in settings, a warning above 5 sites, never unloaded automatically.
+- *Profiles:* each profile has its own list, logins and default Google account. Optional "Show in all profiles" per site: one live copy, signed in through the profile that added it, and the UI says so.
+- *Tests:* type an equation in Desmos, hide, wait past the suspension time, switch profiles and back, reopen: equation still there, no reload. Resizing, dragging, window limits, saved positions and login separation on macOS and Windows. Memory with 0, 3 and 5 sites, separate from the tab benchmark.
+
+*Conflicts seen so far, from the code (to be checked again before the wave 3 plan):*
+1. The suspender only walks `gBrowser.tabs`. Panels that are not tabs are exempt by design, but Firefox ties permission prompts, popups and crash handling to tabs, so those need their own wiring. Largest risk; prototype it first.
+2. Moving a live page between windows needs Gecko's browser swap. It cannot cross between normal and private windows.
+3. "Show in all profiles" shows one profile's login inside another. Cookies stay in the owner's container, and links opened from the panel must open in the owner's profile.
+4. Always-loaded sites work against the memory goal, and Silver is already heavy with few tabs.
+5. The 15 agents are used up after wave 2. Wave 3 needs more, or the lead builds it.
 
 ## Wave 1 results
 - All seven modules merged. Tests: base, profiles, routes (every way to open a tab or window), store, suspender, tabs.
@@ -118,7 +143,6 @@ Same pages, 1/10/30 tabs, clean profiles, total memory of the whole process tree
 - Mozilla's names and logos are trademarks and not covered by that licence. Name and icons are our own; the Nightly icon set is removed by patch. On Windows the downloaded .exe still carries Firefox's icon and version text, so task 6 must replace both.
 
 ## Needed from you
-1. Google sign-in result, and approval of this plan.
-2. During wave 1: permission to create a GitHub repo. Public gives free CI. Private uses your monthly minutes, and Mac runs count at 10×.
-3. During wave 2: a trackpad check of the swipe, since I can only fake gestures.
-4. At the end: a checklist run on Windows 10/11, including a real precision touchpad.
+1. During wave 2: a trackpad check of the swipe, since I can only fake gestures.
+2. Before wave 3: approval of the Quick Access plan, including how many extra agents it may use.
+3. At the end: a checklist run on Windows 10/11, including a real precision touchpad.
