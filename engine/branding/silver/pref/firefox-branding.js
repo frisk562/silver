@@ -35,6 +35,9 @@ pref("browser.startup.page", 3);
 pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 
+// Closing the last tab leaves an empty one instead of closing the window, which may hold other profiles' tabs.
+pref("browser.tabs.closeWindowWithLastTab", false);
+
 // Profiles are containers. These stores are not split by container, so they must stay off,
 // or one profile would see another's data. Silver keeps its own history and bookmarks.
 pref("permissions.isolateBy.userContext", true);
@@ -46,6 +49,12 @@ pref("browser.formfill.enable", false);
 pref("extensions.formautofill.addresses.enabled", false);
 pref("extensions.formautofill.creditCards.enabled", false);
 pref("places.history.enabled", false);
+// The address bar's own suggestions know no profiles. The command palette replaces them.
+pref("browser.urlbar.suggest.history", false);
+pref("browser.urlbar.suggest.bookmark", false);
+pref("browser.urlbar.suggest.openpage", false);
+pref("browser.urlbar.suggest.topsites", false);
+pref("browser.urlbar.suggest.recentsearches", false);
 
 // Google is the default search. No sponsored entries, promotions or Firefox accounts.
 pref("browser.newtabpage.enabled", false);

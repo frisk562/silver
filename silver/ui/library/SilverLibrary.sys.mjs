@@ -8,6 +8,7 @@ import { SilverStore } from "resource://silver/core/SilverStore.sys.mjs";
 import { SilverProfiles } from "resource://silver/core/SilverProfiles.sys.mjs";
 import { SilverKeys } from "resource://silver/core/SilverKeys.sys.mjs";
 import { SilverRecorder } from "resource://silver/core/SilverRecorder.sys.mjs";
+import { Platform } from "resource://silver/platform/Platform.sys.mjs";
 import { el, addSheet } from "resource://silver/ui/SilverUI.sys.mjs";
 
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
@@ -23,7 +24,6 @@ const UNDO_MS = 6000;
 const DOM_COMMANDS = ["Browser:AddBookmarkAs", "Browser:BookmarkAllTabs", "Browser:ShowAllBookmarks", "Browser:ShowAllHistory"];
 
 const libraries = new Map(); // window -> panel state, private windows have none
-const isMac = Services.appinfo.OS === "Darwin";
 
 const isPrivate = win => PrivateBrowsingUtils.isWindowPrivate(win);
 const sysPrincipal = () => Services.scriptSecurityManager.getSystemPrincipal();
@@ -44,7 +44,7 @@ function safeUrl(text) {
 }
 
 function isNewTabClick(event) {
-  return event.button === 0 && (isMac ? event.metaKey : event.ctrlKey);
+  return event.button === 0 && (Platform.isMac ? event.metaKey : event.ctrlKey);
 }
 
 function openAddress(win, url, newTab) {
@@ -240,6 +240,7 @@ function buildPanel(win) {
     }
     lib.panel.hidden = false;
     const r = win.silver.ui.sidebar.getBoundingClientRect();
+    lib.panel.style.top = `${Math.round(r.top)}px`;
     lib.panel.style.left = `${Math.round(r.right)}px`;
     show(kind);
   }

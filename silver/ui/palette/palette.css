@@ -60,7 +60,7 @@
   cursor: default;
 
   &.selected {
-    background: var(--silver-active);
+    background: color-mix(in srgb, var(--silver-accent) 18%, transparent);
   }
 }
 

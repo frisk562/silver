@@ -140,14 +140,7 @@ class Page {
   }
 
   #newTab() {
-    const win = this.#win;
-    if (typeof SilverKeys.has === "function" && SilverKeys.has("palette.open")) {
-      SilverKeys.run(win, "palette.open");
-      return;
-    }
-    win.gBrowser.addTab("about:blank", {
-      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-    });
+    SilverKeys.run(this.#win, "palette.open");
   }
 
   // ---- building and keeping nodes ----
@@ -258,8 +251,10 @@ class Page {
     else node.removeAttribute("aria-current");
     node.setAttribute("title", tip);
     if (node.classList.contains("tile")) node.setAttribute("aria-label", tip);
-    const icon = this.#win.gBrowser.getIcon(tab);
-    const url = typeof icon === "string" && /^https?:/i.test(icon) ? icon : "";
+    // Firefox has already fetched the icon inside the tab's container. Never fetch one from here:
+    // that request would carry no container.
+    const icon = tab.getAttribute("image") ?? "";
+    const url = /^https?:/i.test(icon) ? "" : icon;
     const img = node.querySelector(".favicon");
     if (url) {
       if (img.getAttribute("src") !== url) img.setAttribute("src", url);
@@ -544,18 +539,13 @@ class Page {
   }
 }
 
+SilverKeys.register({ id: "folder.new", label: "New folder", run: win => pages.get(win)?.createFolder() });
+
 export const SilverSidebar = {
   init(win) {
-    const doc = win.document;
     addSheet(win, "ui/sidebar/sidebar.css");
     const live = new Page(win, win.silver.ui.page, true);
     pages.set(win, live);
-    const newFolder = el(doc, "button", {
-      class: "new-folder", type: "button", "aria-label": "New folder", title: "New folder", text: "New folder",
-    });
-    newFolder.addEventListener("click", () => live.createFolder());
-    win.silver.ui.top.append(newFolder);
-
     const refresh = () => live.render(profileIdOf(win));
     const observer = {
       observe(subject, topic) {
@@ -565,10 +555,12 @@ export const SilverSidebar = {
     const topics = [TAB_TOPIC, PROFILE_TOPIC, PROFILES_TOPIC];
     for (const topic of topics) Services.obs.addObserver(observer, topic);
     const tabs = win.gBrowser.tabContainer;
-    tabs.addEventListener("TabSelect", refresh);
+    // Unloading and loading again change no attribute that the tab model watches.
+    const tabEvents = ["TabSelect", "TabBrowserDiscarded", "SSTabRestoring", "SSTabRestored"];
+    for (const type of tabEvents) tabs.addEventListener(type, refresh);
     win.addEventListener("unload", () => {
       for (const topic of topics) Services.obs.removeObserver(observer, topic);
-      tabs.removeEventListener("TabSelect", refresh);
+      for (const type of tabEvents) tabs.removeEventListener(type, refresh);
     }, { once: true });
     refresh();
   },

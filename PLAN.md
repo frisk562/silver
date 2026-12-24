@@ -1,6 +1,6 @@
 # Silver: plan
 
-Status: **Wave 1 merged. Google sign-in works (tested by hand).** No visible Silver interface yet: that is wave 2.
+Status: **Wave 2 merged; waiting for the three systems, the reviewer, the benchmark and a trackpad check.** Google sign-in works (tested by hand).
 
 ## Engine decision: Firefox/Gecko fork, artifact builds
 Pinned to Firefox 162.0.2 (`engine/version.json`). No reason found to choose another engine, unless the sign-in test fails.

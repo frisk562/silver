@@ -7,6 +7,7 @@
  * The settings panel (command "settings.keys") changes shortcuts.
  */
 import { SilverKeys } from "resource://silver/core/SilverKeys.sys.mjs";
+import { SilverProfiles } from "resource://silver/core/SilverProfiles.sys.mjs";
 import { Platform } from "resource://silver/platform/Platform.sys.mjs";
 import { el, addSheet } from "resource://silver/ui/SilverUI.sys.mjs";
 
@@ -19,38 +20,22 @@ const REASONS = {
   reserved: "The system keeps that shortcut.",
   unknown: "Unknown command.",
 };
+// Firefox commands that ours replace. Their <key> elements go even after the user picks another shortcut for ours.
+const REPLACED = new Set([
+  "cmd_close", "cmd_newNavigator", "cmd_newNavigatorTabNoEvent", "Browser:OpenLocation", "Browser:Back", "Browser:Forward",
+  "Browser:Reload", "Browser:ReloadSkipCache", "Browser:SearchTabs", "cmd_find", "cmd_print", "cmd_fullZoomReduce",
+  "cmd_fullZoomEnlarge", "cmd_fullZoomReset", "Tools:Search", "Tools:PrivateBrowsing", "Tools:Downloads",
+  "History:UndoCloseTab", "History:RestoreLastClosedTabOrWindowOrSession",
+]);
+const REPLACED_IDS = /Bookmark|History|Sidebar|key_openDownloads|key_showAllTabs|key_select(Tab|LastTab)|key_search/i;
 const panels = new WeakMap();
 
 const hasModifier = e => e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
 
-/** The tabs in sidebar order. Any tab the sidebar does not list comes last, in Firefox's order. */
+/** The active profile's tabs in sidebar order. Never another profile's: selecting one would switch profile. */
 export function sidebarTabs(win) {
-  const found = [];
-  const walk = node => {
-    if (!node || typeof node !== "object") {
-      return;
-    }
-    if (node.linkedBrowser) {
-      if (!found.includes(node)) {
-        found.push(node);
-      }
-      return;
-    }
-    if (Array.isArray(node)) {
-      node.forEach(walk);
-      return;
-    }
-    for (const key of ["tab", "children", "items", "nodes", "tabs"]) {
-      walk(node[key]);
-    }
-  };
-  walk(win.silver?.tabs?.tree);
-  for (const tab of win.gBrowser.tabs) {
-    if (!found.includes(tab)) {
-      found.push(tab);
-    }
-  }
-  return found;
+  const { pinned, items } = win.silver.tabs.tree(SilverProfiles.active(win)?.id ?? "default");
+  return [...pinned, ...items.flatMap(item => item.tabs ?? [item])];
 }
 
 function command(win, id) {
@@ -142,9 +127,14 @@ export const SilverKeysUI = {
     const retire = () => {
       const covered = new Set(SilverKeys.list().map(c => c.keys).filter(Boolean));
       for (const key of doc.querySelectorAll("#mainKeyset key")) {
-        const combo = comboOf(key);
-        if (covered.has(combo) || /Bookmark|History|Sidebar/i.test(`${key.id} ${key.getAttribute("command") ?? ""}`)) {
-          key.remove();
+        const name = key.getAttribute("command") ?? "";
+        const isF5 = key.getAttribute("keycode") === "VK_F5"; // stays as a second way to reload
+        if (covered.has(comboOf(key)) || REPLACED_IDS.test(`${key.id} ${name}`) || (REPLACED.has(name) && !isF5)) {
+          // Firefox looks these elements up, also while starting, so they stay but no longer match anything.
+          for (const attr of ["key", "keycode", "data-l10n-id"]) {
+            key.removeAttribute(attr);
+          }
+          key.setAttribute("disabled", "true");
         }
       }
     };
@@ -314,7 +304,8 @@ export const SilverKeysUI = {
         return;
       }
       const keys = SilverKeys.fromEvent(e);
-      const id = keys && SilverKeys.find(keys);
+      // "+" usually needs Shift, and means the same as "=" for zooming.
+      const id = keys && (SilverKeys.find(keys) ?? (/^Accel\+(Shift\+)?\+$/.test(keys) ? SilverKeys.find("Accel+=") : null));
       if (!id) {
         return;
       }
@@ -332,6 +323,8 @@ export const SilverKeysUI = {
 
     win.addEventListener("keydown", onKeydown, true);
     retire();
+    // Firefox fills in many keys from its translations, after the window has loaded.
+    doc.l10n?.ready.then(retire).catch(console.error);
     panels.set(win, { open });
 
     const observer = {

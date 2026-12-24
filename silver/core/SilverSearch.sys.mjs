@@ -119,6 +119,9 @@ function tabsOf(win, profileId, q, tokens) {
     }
     const url = tab.linkedBrowser?.currentURI?.spec ?? "";
     const title = tab.label || url;
+    if (!q && tab.selected) {
+      continue; // going to the tab you are on would do nothing
+    }
     if (!q) {
       rows.push({ kind: "tab", title, url, tab, lastAccessed: tab.lastAccessed ?? 0, score: 0 });
       continue;

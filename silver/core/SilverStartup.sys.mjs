@@ -45,5 +45,6 @@ export const SilverStartup = {
     for (const [name, module] of Object.entries(UI_MODULES)) {
       run(name, () => module.init(win));
     }
+    run("top buttons", () => SilverUI.addTopButtons(win));
   },
 };

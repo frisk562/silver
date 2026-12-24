@@ -106,8 +106,8 @@ try {
     return true;
   };
   menuUnload();
-  await waitFor(() => calls.length === 2, "forced unload after confirm");
-  assert.equal(calls[1], true, "confirm leads to a forced unload");
+  await waitFor(() => calls.length === 3, "forced unload after confirm");
+  assert.equal(calls[2], true, "confirm leads to a forced unload");
 } finally {
   SilverSuspender.unload = realUnload;
   SilverSidebar.confirmUnload = realConfirm;

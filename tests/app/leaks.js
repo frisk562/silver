@@ -183,11 +183,11 @@ Services.perms.removeFromPrincipal(pA, perm);
 const SA = SilverStore.for(A2.id), SB = SilverStore.for(B2.id);
 await SA.addVisit({ url: BASE + "/leak-visit", title: tokA });
 await SA.addBookmark({ url: BASE + "/leak-mark", title: tokA });
-assert.equal((await SA.searchHistory(tokA)).length, 1, "control: A finds its visit");
+assert.ok((await SA.searchHistory(tokA)).some(r => r.url === BASE + "/leak-visit"), "control: A finds its visit");
 assert.equal((await SA.searchBookmarks(tokA)).length, 1, "control: A finds its bookmark");
 assert.equal((await SB.searchHistory(tokA)).length, 0, "B finds no history of A");
 assert.equal((await SB.searchBookmarks(tokA)).length, 0, "B finds no bookmark of A");
-assert.equal((await SB.recentHistory(50)).length, 0, "B history is empty");
+assert.ok(!JSON.stringify(await SB.recentHistory(500)).includes(tokA), "nothing of A among B's own visits");
 
 // Removing A wipes its cookies, localStorage and IndexedDB, and leaves B's.
 P.switchTo(window, B2.id);

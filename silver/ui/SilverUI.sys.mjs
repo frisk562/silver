@@ -11,6 +11,9 @@
  *   bottom   row below the tabs; SilverProfileBar fills it
  *   overlay  layer above everything, for the palette and panels. Clicks pass through where it is empty.
  */
+import { SilverKeys } from "resource://silver/core/SilverKeys.sys.mjs";
+import { SilverProfiles } from "resource://silver/core/SilverProfiles.sys.mjs";
+
 const HTML = "http://www.w3.org/1999/xhtml";
 
 /** Creates an HTML element in a browser window. Text always goes through textContent, never markup. */
@@ -37,7 +40,33 @@ export function addSheet(win, path) {
   win.windowUtils.loadSheetUsingURIString("resource://silver/" + path, win.windowUtils.AUTHOR_SHEET);
 }
 
+/** The row of small buttons above the tabs: [command id, icon]. Labels come from the commands. */
+const TOP_BUTTONS = [
+  ["folder.new", "chrome://global/skin/icons/folder.svg"],
+  ["library.history", "chrome://browser/skin/history.svg"],
+  ["library.bookmarks", "chrome://browser/skin/bookmark-hollow.svg"],
+  ["settings.keys", "chrome://global/skin/icons/settings.svg"],
+];
+
 export const SilverUI = {
+  /** Called last, when every module has registered its commands. */
+  addTopButtons(win) {
+    const isPrivate = !SilverProfiles.active(win);
+    for (const [id, icon] of TOP_BUTTONS) {
+      const command = SilverKeys.list().find(c => c.id === id);
+      if (!command || (isPrivate && id.startsWith("library."))) {
+        continue;
+      }
+      const button = el(win.document, "button", {
+        type: "button", class: "silver-top-button", "data-command": id,
+        "aria-label": command.label, title: command.label,
+        onclick: () => SilverKeys.run(win, id),
+      });
+      button.style.setProperty("--icon", `url("${icon}")`);
+      win.silver.ui.top.append(button);
+    }
+  },
+
   init(win) {
     const doc = win.document;
     addSheet(win, "ui/silver.css");

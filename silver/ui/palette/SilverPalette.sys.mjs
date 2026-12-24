@@ -6,6 +6,7 @@
 import { SilverKeys } from "resource://silver/core/SilverKeys.sys.mjs";
 import { SilverProfiles } from "resource://silver/core/SilverProfiles.sys.mjs";
 import { SilverSearch } from "resource://silver/core/SilverSearch.sys.mjs";
+import { Platform } from "resource://silver/platform/Platform.sys.mjs";
 import { el, addSheet } from "resource://silver/ui/SilverUI.sys.mjs";
 
 const KIND_LABELS = {
@@ -47,12 +48,13 @@ function createPalette(win) {
   let pointer = null;
   let latest = Promise.resolve(); // settles when the results match what was typed
 
-  const isAccel = e => (Services.appinfo.OS === "Darwin" ? e.metaKey : e.ctrlKey);
+  const isAccel = e => (Platform.isMac ? e.metaKey : e.ctrlKey);
 
   const input = el(doc, "input", {
     type: "text",
     role: "combobox",
     "aria-label": "Search tabs, history and bookmarks, or enter an address",
+    placeholder: "Search or enter address",
     "aria-autocomplete": "list",
     "aria-expanded": "false",
     "aria-controls": "silver-palette-list",
