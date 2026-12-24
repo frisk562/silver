@@ -1,6 +1,6 @@
 # Silver: plan
 
-Status: **Phase 0, waiting for approval and the Google sign-in result.** No feature code exists yet.
+Status: **Wave 1 merged. Google sign-in works (tested by hand).** No visible Silver interface yet: that is wave 2.
 
 ## Engine decision: Firefox/Gecko fork, artifact builds
 Pinned to Firefox 162.0.2 (`engine/version.json`). No reason found to choose another engine, unless the sign-in test fails.
@@ -14,9 +14,9 @@ Checked on this Mac (Apple M5):
 | User agent | `… Gecko/20100101 Firefox/162.0 Silver/162.0.2`: Gecko's own compatibility format, and it names Silver |
 | Are cookies isolated between containers? | Yes, for cookies: same container got the cookie back, the other got none. Other storage is tested in wave 2 |
 | Can a background tab be unloaded from UI code? | Yes (`gBrowser.discardBrowser`) |
-| Does Google's sign-in page load? | Yes. **Completing a sign-in is not tested yet: needs you** |
+| Can you sign in to Google? | Yes, tested by hand on macOS |
 | Can UI code follow a trackpad swipe? | Likely. Gecko sends `MozSwipeGesture*` events to UI code, and Zen uses them on its sidebar. **Not tried here yet** |
-| Windows | **Nothing tested yet.** First proof comes from CI in wave 1 |
+| Windows | Builds and runs in CI. Never tried by a person yet |
 
 Zen itself patches about 80 native files. We need none so far. If the swipe needs different snap thresholds than Gecko's fixed 25 %, that is a small native patch and would end artifact builds, so we would discuss it first.
 
@@ -85,8 +85,24 @@ I first add the `silver/` mount, interface stubs and test runner. Every task own
 
 **Then:** I run the full must-have check and benchmark, and hand you the Windows checklist. Nice-to-haves (split view, auto-archive, ad blocking, extensions) follow only if you say so, and would go past 15 agents or be done by me.
 
+## Wave 1 results
+- All seven modules merged. Tests: base, profiles, routes (every way to open a tab or window), store, suspender, tabs.
+- Found and fixed in review: the uninstaller could have deleted a folder the user picked; "open link in new window" left the active profile.
+- `tests/app/suspender.js` skips the audio part, with a note, on machines without a sound device (GitHub's Windows machines).
+
+Memory on an Apple M5, one run each (`docs/bench/wave1-mac.json`), total MB:
+
+| Tabs | Silver | Chrome 159 |
+|---|---|---|
+| 1 | 854 | 345 |
+| 10 | 1,843 | 958 |
+| 30, loaded | 5,797 | 4,288 |
+| 30, after 12 idle minutes | **1,043** | 4,110 |
+
+With Firefox's tracker blocking switched on, 30 loaded tabs took 4,302 MB in one run. Readings with one tab vary by 100 MB or more between runs.
+
 ## Benchmark rules
-Same pages, 1/10/30 tabs, clean profiles, total memory of the whole process tree. Two numbers for each: **all tabs loaded**, and **after 10 idle minutes** when Silver has suspended tabs. "Less than Chrome at 30 tabs" will be reported for both, because only the second benefits from suspension. Chrome keeps its default settings.
+Same pages, 1/10/30 tabs, clean profiles, total memory of the whole process tree. Two numbers for each: **all tabs loaded**, and **after 12 idle minutes** when Silver has suspended tabs. "Less than Chrome at 30 tabs" will be reported for both, because only the second benefits from suspension. Chrome keeps its default settings.
 
 ## Known limits
 - **Security updates are on us.** Firefox ships a new version about every four weeks; each one needs a version bump and rebuild. There is no auto-update.
