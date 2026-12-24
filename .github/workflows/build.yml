@@ -109,6 +109,32 @@ jobs:
       - name: Package
         run: python tools/silver.py package
 
+      - name: Install, run and uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Silver"
+          $data = "$env:APPDATA\Silver"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content "$data\keep-me.txt" "user data"
+          Start-Process -Wait dist\SilverSetup-x64.exe -ArgumentList '/S'
+          foreach ($f in 'silver.exe', 'silver-bin.exe', 'uninstall.exe', 'browser\application.ini') {
+            if (-not (Test-Path "$dir\$f")) { throw "not installed: $f" }
+          }
+          foreach ($f in 'silver.exe', 'silver-bin.exe') {
+            $v = (Get-Item "$dir\$f").VersionInfo
+            "$f : $($v.ProductName) / $($v.CompanyName) / $($v.FileDescription)"
+            if ("$($v.ProductName) $($v.CompanyName) $($v.FileDescription)" -match 'Firefox|Mozilla|Nightly') { throw "Mozilla branding in $f" }
+          }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Silver\Silver.lnk")) { throw 'no Start menu shortcut' }
+          $env:SILVER_APP = "$dir\silver.exe"
+          python tests/run.py --built tests/app/base.js
+          if ($LASTEXITCODE) { throw 'the installed Silver does not work' }
+          # _?= makes the uninstaller run in place, so that -Wait really waits
+          Start-Process -Wait "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir"
+          if (Test-Path "$dir\silver.exe") { throw 'uninstall left the program behind' }
+          if (-not (Test-Path "$data\keep-me.txt")) { throw 'uninstall deleted user data' }
+
       - name: Upload installer
         uses: actions/upload-artifact@v7
         with:

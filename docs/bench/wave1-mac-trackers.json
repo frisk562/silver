@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-24T12:38:41",
+  "os": "Darwin 27.0.0 arm64",
+  "versions": {
+    "silver": "162.0.2"
+  },
+  "settle": 30,
+  "idle_minutes": 12,
+  "page_timeout": 45,
+  "tab_counts": [
+    1,
+    10,
+    30
+  ],
+  "results": [
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 1,
+      "state": "loaded",
+      "tabs_opened": 1,
+      "tabs_loaded": 1,
+      "tabs_unloaded": 0,
+      "pages_failed": [],
+      "processes": 9,
+      "bytes": 1011735136,
+      "mb": 964.9
+    },
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 10,
+      "state": "loaded",
+      "tabs_opened": 10,
+      "tabs_loaded": 10,
+      "tabs_unloaded": 0,
+      "pages_failed": [],
+      "processes": 19,
+      "bytes": 1465457760,
+      "mb": 1397.6
+    },
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 30,
+      "state": "loaded",
+      "tabs_opened": 30,
+      "tabs_loaded": 30,
+      "tabs_unloaded": 0,
+      "pages_failed": [],
+      "processes": 43,
+      "bytes": 3858907928,
+      "mb": 3680.1
+    },
+    {
+      "browser": "silver",
+      "version": "162.0.2",
+      "run": 1,
+      "tabs": 30,
+      "state": "idle",
+      "tabs_opened": 30,
+      "tabs_loaded": 30,
+      "tabs_unloaded": 29,
+      "pages_failed": [],
+      "processes": 10,
+      "bytes": 1079798760,
+      "mb": 1029.8
+    }
+  ]
+}

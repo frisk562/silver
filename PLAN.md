@@ -90,16 +90,17 @@ I first add the `silver/` mount, interface stubs and test runner. Every task own
 - Found and fixed in review: the uninstaller could have deleted a folder the user picked; "open link in new window" left the active profile.
 - `tests/app/suspender.js` skips the audio part, with a note, on machines without a sound device (GitHub's Windows machines).
 
-Memory on an Apple M5, one run each (`docs/bench/wave1-mac.json`), total MB:
+Memory on an Apple M5, one run each (`docs/bench/`), total MB. Silver blocks known trackers by default; Chrome does not.
 
 | Tabs | Silver | Chrome 159 |
 |---|---|---|
-| 1 | 854 | 345 |
-| 10 | 1,843 | 958 |
-| 30, loaded | 5,797 | 4,288 |
-| 30, after 12 idle minutes | **1,043** | 4,110 |
+| 1 | 965 | 345 |
+| 10 | 1,398 | 958 |
+| 30, loaded | **3,680** | 4,288 |
+| 30, after 12 idle minutes | **1,030** | 4,110 |
 
-With Firefox's tracker blocking switched on, 30 loaded tabs took 4,302 MB in one run. Readings with one tab vary by 100 MB or more between runs.
+Without tracker blocking, 30 loaded tabs took 5,797 MB. The two browsers ran about an hour apart, and pages and ads change, so repeat both together before quoting this.
+Silver is much heavier than Chrome with few tabs open. Not solved.
 
 ## Benchmark rules
 Same pages, 1/10/30 tabs, clean profiles, total memory of the whole process tree. Two numbers for each: **all tabs loaded**, and **after 12 idle minutes** when Silver has suspended tabs. "Less than Chrome at 30 tabs" will be reported for both, because only the second benefits from suspension. Chrome keeps its default settings.
