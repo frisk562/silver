@@ -1,0 +1,201 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Profile bar and profile dialogs. Colours come from the --silver-* variables. */
+
+.silver-profilebar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--silver-line);
+  font-size: 13px;
+  color: var(--silver-fg);
+}
+
+.silver-profile,
+.silver-profile-add {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  cursor: default;
+}
+
+.silver-profile-add {
+  background: var(--silver-hover);
+  color: var(--silver-fg);
+  border-style: dashed;
+  border-color: var(--silver-line);
+}
+
+.silver-profile[aria-pressed="true"] {
+  border-color: var(--silver-fg);
+}
+
+.silver-private {
+  color: var(--silver-dim);
+  padding: 0 4px;
+}
+
+.silver-profilebar button:focus-visible,
+.silver-dialog button:focus-visible,
+.silver-dialog input:focus-visible {
+  outline: 2px solid var(--silver-accent);
+  outline-offset: 2px;
+}
+
+.silver-scrim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 45%));
+}
+
+.silver-dialog {
+  box-sizing: border-box;
+  width: 340px;
+  max-width: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--silver-line);
+  border-radius: var(--silver-radius);
+  background: var(--silver-panel);
+  color: var(--silver-fg);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.silver-dialog h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.silver-dialog p {
+  margin: 0;
+}
+
+.silver-dialog .silver-note,
+.silver-dialog .silver-error:empty {
+  color: var(--silver-dim);
+}
+
+.silver-dialog .silver-error:not(:empty) {
+  color: light-dark(#c0392b, #ff8a80);
+}
+
+.silver-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.silver-field > span,
+.silver-icon-own > span {
+  color: var(--silver-dim);
+}
+
+.silver-dialog input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--silver-line);
+  border-radius: 6px;
+  background: var(--silver-bg);
+  color: var(--silver-fg);
+  font: inherit;
+}
+
+.silver-dialog input[aria-invalid="true"] {
+  border-color: light-dark(#c0392b, #ff8a80);
+}
+
+.silver-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.silver-icon-choice {
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 16px;
+}
+
+.silver-icon-choice[aria-pressed="true"] {
+  border-color: var(--silver-accent);
+  background: var(--silver-hover);
+}
+
+.silver-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.silver-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.silver-swatch[aria-pressed="true"] {
+  border-color: var(--silver-fg);
+}
+
+.silver-color {
+  width: 36px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--silver-line);
+  border-radius: 6px;
+  background: none;
+}
+
+.silver-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.silver-dialog-actions button {
+  padding: 4px 12px;
+  border: 1px solid var(--silver-line);
+  border-radius: 6px;
+  background: var(--silver-bg);
+  color: var(--silver-fg);
+  font: inherit;
+}
+
+.silver-dialog-actions button.default {
+  border-color: var(--silver-accent);
+  background: var(--silver-accent);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .silver-profilebar *,
+  .silver-dialog * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
