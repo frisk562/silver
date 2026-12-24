@@ -24,5 +24,6 @@ function getStartup() {
 
 export const SilverBoot = {
   init: () => getStartup().init(),
+  beforeTabs: win => getStartup().beforeTabs(win),
   initWindow: win => getStartup().initWindow(win),
 };

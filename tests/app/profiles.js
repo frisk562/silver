@@ -26,7 +26,7 @@ assert.equal(P.active(window).id, work.id, "Work is active after switch");
 const t1 = gBrowser.addTab("about:blank", { triggeringPrincipal: sys });
 assert.equal(t1.userContextId, work.containerId, "addTab without userContextId uses active container");
 const t0 = gBrowser.addTab("about:blank", { userContextId: 0, triggeringPrincipal: sys });
-assert.equal(t0.userContextId, 0, "explicit userContextId 0 stays 0");
+assert.equal(t0.userContextId, work.containerId, "no container means the active profile");
 gBrowser.removeTab(t0, { animate: false });
 
 // Switching hides the other profile's tabs and shows only its own.

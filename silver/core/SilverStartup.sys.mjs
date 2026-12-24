@@ -19,6 +19,10 @@ export const SilverStartup = {
   init() {
     run("profiles", () => SilverProfiles.init());
   },
+  /** Runs before the window creates its first tab. */
+  beforeTabs(win) {
+    run("profile container", () => SilverProfiles.prepareWindow(win));
+  },
   initWindow(win) {
     const { document } = win;
     if (document.documentElement.getAttribute("windowtype") !== "navigator:browser" || win.silver) {

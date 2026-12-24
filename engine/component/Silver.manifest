@@ -1,2 +1,3 @@
 category browser-before-ui-startup resource://silver/core/SilverBoot.sys.mjs SilverBoot.init
+category browser-window-domcontentloaded-before-tabbrowser resource://silver/core/SilverBoot.sys.mjs SilverBoot.beforeTabs
 category browser-window-load resource://silver/core/SilverBoot.sys.mjs SilverBoot.initWindow

@@ -156,6 +156,21 @@ export const SilverProfiles = {
     AsyncShutdown.profileBeforeChange.addBlocker("Silver profiles", () => saving);
   },
 
+  /** Puts a new window's first page in the active container, before anything loads. */
+  prepareWindow(win) {
+    const args = win.arguments;
+    const profile = findProfile(lastActive) ?? profiles[0];
+    if (!args || !profile || isPrivate(win) || args[5]) {
+      return;
+    }
+    // With fewer than three arguments, the first one is a "|" separated list of addresses.
+    // Growing the array changes how Firefox reads it, so pass a real list instead.
+    if (args.length < 3 && typeof args[0] === "string") {
+      args[0] = args[0].split("|");
+    }
+    args[5] = profile.containerId;
+  },
+
   /** Restores this window's active profile and makes new tabs open in its container. */
   initWindow(win) {
     if (isPrivate(win) || !win.gBrowser) {
@@ -166,7 +181,7 @@ export const SilverProfiles = {
 
     const originalAddTab = gBrowser.addTab;
     gBrowser.addTab = function (uri, options = {}) {
-      if (options.userContextId === undefined) {
+      if (!options.userContextId) {
         const profile = SilverProfiles.active(win);
         if (profile) {
           options = { ...options, userContextId: profile.containerId };
