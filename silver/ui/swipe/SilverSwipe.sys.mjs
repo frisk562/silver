@@ -224,13 +224,18 @@ function commit(win, st, side) {
   }
   layout(win, st, st.toward, side);
   st.side = side;
+  const from = SilverProfiles.active(win)?.id;
   glide(win, st, -side * width(win), 0, () => {
     try {
+      if (SilverProfiles.active(win)?.id !== from || !SilverProfiles.get(neighbour.id)) {
+        return; // something else switched or removed a profile meanwhile
+      }
       // The switch sets the accent for real. Keep the new colour, do not restore the old one.
       setAccent(win, st, neighbour.color);
       st.accentSaved = null;
       SilverProfiles.switchTo(win, neighbour.id);
     } finally {
+      st.accentSaved = null;
       resetVisual(win, st);
     }
   });

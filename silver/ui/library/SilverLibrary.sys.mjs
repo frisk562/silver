@@ -493,8 +493,11 @@ async function removeBookmark(lib, item) {
   }
   const list = subtreeOf(await store.bookmarks(), item.id);
   await store.removeBookmark(item.id);
+  if (store !== storeNow(lib) || lib.panel.hidden) {
+    return; // the profile was switched meanwhile
+  }
   const b = lib.b;
-  b.undo = list;
+  b.undo = { store, list };
   lib.undoText.textContent = `Removed ${item.title || item.url || "folder"}.`;
   lib.undoBar.hidden = false;
   lib.win.clearTimeout(b.undoTimer);
@@ -506,11 +509,10 @@ async function removeBookmark(lib, item) {
 }
 
 async function undoRemove(lib) {
-  const list = lib.b.undo;
-  const store = storeNow(lib);
-  if (!list || !store) {
+  if (!lib.b.undo) {
     return;
   }
+  const { store, list } = lib.b.undo; // always back into the store it came from
   lib.win.clearTimeout(lib.b.undoTimer);
   lib.b.undo = null;
   lib.undoBar.hidden = true;

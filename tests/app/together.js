@@ -46,3 +46,33 @@ const left = [...document.querySelectorAll("#mainKeyset key")].filter(k => (k.ha
 assert.equal(left.map(k => k.id), [], "replaced Firefox shortcuts are gone");
 const ids = SilverKeys.list().filter(c => c.keys).map(c => c.keys);
 assert.equal(ids.filter((k, i) => ids.indexOf(k) !== i), [], "no two commands share a default shortcut");
+
+// Reopening a closed tab stays inside the profile, and forgets a removed one.
+{
+  const { SilverProfileBar } = imp("ui/profiles/SilverProfileBar.sys.mjs");
+  window.silver.ui.overlay.querySelector("input[role=combobox]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const url = t => t.linkedBrowser.currentURI.spec;
+  const gone = await openTab(BASE + "/form.html?mine-closed", me.containerId);
+  await sleep(700);
+  gBrowser.removeTab(gone, { animate: false });
+  const foreign = await openTab(BASE + "/form.html?other-closed", other.containerId);
+  await sleep(700);
+  gBrowser.removeTab(foreign, { animate: false });
+  await sleep(300);
+  SilverKeys.run(window, "tab.reopen");
+  await waitFor(() => gBrowser.tabs.some(t => url(t).endsWith("?mine-closed")), "this profile's closed tab comes back");
+  assert.equal(active(), me.id, "reopening stays in the profile");
+  assert.ok(!gBrowser.tabs.some(t => url(t).endsWith("?other-closed")), "another profile's closed tab does not");
+
+  // Removing the FIRST profile must leave private windows alone.
+  const priv = window.OpenBrowserWindow({ private: true });
+  await waitFor(() => priv.silver?.ui, "private window", 20000);
+  const secret = priv.gBrowser.addTab(BASE + "/form.html?private", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+  const count = priv.gBrowser.tabs.length;
+  SilverProfiles.switchTo(window, other.id);
+  await SilverProfiles.remove(SilverProfiles.list()[0].id);
+  assert.ok(!priv.closed && priv.gBrowser.tabs.includes(secret) && priv.gBrowser.tabs.length === count, "private tabs survive");
+  priv.close();
+  const { SessionStore } = ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs");
+  assert.ok(!JSON.stringify(SessionStore.getClosedTabDataForWindow(window)).includes(`"userContextId":${me.containerId}`), "a removed profile's closed tabs are forgotten");
+}

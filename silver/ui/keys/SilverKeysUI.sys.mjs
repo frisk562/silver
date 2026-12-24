@@ -62,7 +62,7 @@ function jump(win, index) {
 // [id, label, default on macOS, default on Windows, run(win)]
 const BUILTIN = [
   ["tab.close", "Close tab", "Accel+W", "Accel+W", win => win.gBrowser.removeCurrentTab()],
-  ["tab.reopen", "Reopen closed tab", "Accel+Shift+T", "Accel+Shift+T", win => command(win, "History:UndoCloseTab")],
+  ["tab.reopen", "Reopen closed tab", "Accel+Shift+T", "Accel+Shift+T", win => SilverProfiles.reopenClosedTab(win)],
   ["tab.next", "Next tab", "Ctrl+Tab", "Ctrl+Tab", win => cycle(win, 1)],
   ["tab.previous", "Previous tab", "Ctrl+Shift+Tab", "Ctrl+Shift+Tab", win => cycle(win, -1)],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => [`tab.${n}`, `Go to tab ${n}`, `Accel+${n}`, `Accel+${n}`, win => jump(win, n - 1)]),

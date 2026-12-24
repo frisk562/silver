@@ -69,11 +69,9 @@ function readFileSync(path) {
 /** Keeps a corrupt file as profiles.json.bak so nothing is lost. */
 function quarantine(path) {
   try {
-    const bak = localFile(path + ".bak");
-    if (bak.exists()) {
-      bak.remove(false);
-    }
-    localFile(path).moveTo(null, "profiles.json.bak");
+    // Never overwrite an earlier copy: it may be the only record of which container belongs to whom.
+    const name = localFile(path + ".bak").exists() ? `profiles.json.${Date.now()}.bak` : "profiles.json.bak";
+    localFile(path).moveTo(null, name);
   } catch (e) {
     console.error("Silver: could not keep corrupt profiles.json as .bak", e);
   }
@@ -122,6 +120,35 @@ function findProfile(id) {
 function createContainer(name) {
   const color = CONTAINER_COLORS[profiles.length % CONTAINER_COLORS.length];
   return ContextualIdentityService.create(name, CONTAINER_ICON, color).userContextId;
+}
+
+/** Takes a removed profile's tabs out of the "reopen closed tab" lists. */
+function forgetClosed(containerId, isFirst) {
+  const owned = state => {
+    const uc = state?.userContextId ?? 0;
+    return uc === containerId || (isFirst && uc === 0);
+  };
+  try {
+    for (const win of Services.wm.getEnumerator("navigator:browser")) {
+      if (!win.gBrowser || isPrivate(win)) {
+        continue;
+      }
+      const closed = SessionStore.getClosedTabDataForWindow(win);
+      for (let i = closed.length - 1; i >= 0; i--) {
+        if (owned(closed[i].state)) {
+          SessionStore.forgetClosedTab(win, i);
+        }
+      }
+    }
+    const windows = SessionStore.getClosedWindowData();
+    for (let i = windows.length - 1; i >= 0; i--) {
+      if (windows[i].tabs?.some(owned)) {
+        SessionStore.forgetClosedWindow(i);
+      }
+    }
+  } catch (e) {
+    console.error("Silver: could not clear closed tabs of a removed profile", e);
+  }
 }
 
 /** Gecko's clean-up by container skips service workers, so they are unregistered one by one. */
@@ -324,7 +351,8 @@ export const SilverProfiles = {
     }
     // Then close its tabs in every window.
     for (const win of Services.wm.getEnumerator("navigator:browser")) {
-      if (!win.gBrowser) {
+      // Private tabs have no container either, and must not be mistaken for the first profile's.
+      if (!win.gBrowser || isPrivate(win)) {
         continue;
       }
       for (const tab of [...win.gBrowser.tabs]) {
@@ -334,6 +362,7 @@ export const SilverProfiles = {
       }
     }
 
+    forgetClosed(profile.containerId, profiles[0] === profile);
     profiles = profiles.filter(p => p.id !== id);
     if (lastActive === id) {
       lastActive = profiles[0].id;
@@ -397,6 +426,19 @@ export const SilverProfiles = {
       }
     }
     notify("silver-profile-changed", id, win);
+  },
+
+  /** Reopens the tab closed last in the active profile. Never another profile's. */
+  reopenClosedTab(win) {
+    const profile = SilverProfiles.active(win);
+    const closed = SessionStore.getClosedTabDataForWindow(win);
+    const index = closed.findIndex(({ state }) => {
+      const uc = state.userContextId ?? 0;
+      return !profile || uc === profile.containerId || (uc === 0 && profiles[0].id === profile.id);
+    });
+    if (index >= 0) {
+      SessionStore.undoCloseTab(win, index);
+    }
   },
 
   containerId(id) {
