@@ -5,9 +5,12 @@
 /**
  * Unloads background tabs with gBrowser.discardBrowser.
  * Pref "silver.suspend.minutes" (default 10, 0 = off).
- * Never unloads: selected, already unloaded, playing audio, in a call (camera, microphone or
+ * Tabs of a profile that has been out of view for "silver.suspend.profileSeconds" (default 60) go too.
+ * Never unloads by itself: selected, already unloaded, playing audio, in a call (camera, microphone or
  * screen sharing), attribute "silver-keep-awake", or with unsaved form input.
  */
+
+import { SilverProfiles } from "resource://silver/core/SilverProfiles.sys.mjs";
 
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 
@@ -128,9 +131,23 @@ export const SilverSuspender = {
       SilverSuspender.check(win).catch(e => console.error("Silver: suspend check failed", e));
     }, CHECK_MS);
     timers.set(win, id);
+    // Swiping through profiles must not unload anything, so a profile first has to stay out of view for a while.
+    let grace = 0;
+    const onSwitch = subject => {
+      if (subject !== win) {
+        return;
+      }
+      win.clearTimeout(grace);
+      const seconds = Services.prefs.getIntPref("silver.suspend.profileSeconds", 60);
+      if (seconds > 0) {
+        grace = win.setTimeout(() => SilverSuspender.suspendInactiveProfiles(win), seconds * 1000);
+      }
+    };
+    Services.obs.addObserver(onSwitch, "silver-profile-changed");
     win.addEventListener(
       "unload",
       () => {
+        Services.obs.removeObserver(onSwitch, "silver-profile-changed");
         win.clearInterval(id);
         timers.delete(win);
       },
@@ -195,10 +212,48 @@ export const SilverSuspender = {
     return tab.hasAttribute("pending") || !tab.linkedPanel;
   },
 
-  /** Unloads every tab of that container, with the same exceptions. */
-  async onProfileInactive(win, containerId) {
+  /**
+   * Unloads a tab because the user asked. "Keep awake" does not count then, and a selected tab first hands
+   * over to another one. With audio, a call or unsaved input it refuses, so the caller can ask, unless force is set.
+   * @returns {Promise<{ok: boolean, reason: string}>} reason as in canSuspend
+   */
+  async unload(tab, { force = false } = {}) {
+    const gBrowser = tab.ownerDocument.defaultView.gBrowser;
+    if (tab.hasAttribute("pending") || !tab.linkedPanel) {
+      return { ok: false, reason: "discarded" };
+    }
+    if (!force) {
+      const reason = isPlayingAudio(tab) ? "audio" : inCall(tab) ? "call" : (await hasUnsavedInput(tab)) ? "form" : "";
+      if (reason) {
+        return { ok: false, reason };
+      }
+    }
+    if (tab.selected) {
+      const next = gBrowser.visibleTabs
+        .filter(t => t !== tab && t.linkedPanel && !t.hasAttribute("pending") && t.userContextId === tab.userContextId)
+        .sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
+      gBrowser.selectedTab =
+        next ??
+        gBrowser.addTab("about:blank", {
+          userContextId: tab.userContextId,
+          triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+        });
+    }
+    await gBrowser.prepareDiscardBrowser(tab);
+    if (tab.selected || tab.closing) {
+      return { ok: false, reason: "selected" };
+    }
+    gBrowser.discardBrowser(tab, true);
+    const ok = tab.hasAttribute("pending") || !tab.linkedPanel;
+    return { ok, reason: ok ? "" : "refused" };
+  },
+
+  /** Unloads the tabs of every profile this window is not showing, with the usual exceptions. */
+  async suspendInactiveProfiles(win) {
     for (const tab of [...win.gBrowser.tabs]) {
-      if (tab.userContextId !== containerId) {
+      const active = SilverProfiles.active(win)?.id;
+      const owner = SilverProfiles.forTab(tab)?.id;
+      if (!active || !owner || owner === active) {
         continue;
       }
       try {

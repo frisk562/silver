@@ -86,10 +86,4 @@ gBrowser.selectedTab = home;
 await waitFor(async () => (await reasonOf(call)) === "call", "tab reports a call");
 await SilverSuspender.check(window, Date.now() + LATER);
 assert.ok(!pending(call), "tab in a call was kept");
-
-// 7. onProfileInactive unloads one container and leaves the others alone.
-const inA = await background(BASE + "/suspend-idle.html?a", 7);
-const inB = await background(BASE + "/suspend-idle.html?b", 8);
-await SilverSuspender.onProfileInactive(window, 7);
-assert.ok(pending(inA), "tab of the inactive container was unloaded");
-assert.ok(!pending(inB), "tab of another container was left alone");
+// Profiles out of view are covered by shell.js.

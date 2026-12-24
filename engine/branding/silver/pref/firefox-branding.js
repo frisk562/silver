@@ -23,3 +23,35 @@ pref("datareporting.policy.dataSubmissionEnabled", false);
 pref("toolkit.telemetry.enabled", false);
 pref("browser.shell.checkDefaultBrowser", false);
 pref("browser.aboutwelcome.enabled", false);
+
+// Silver draws its own sidebar. Firefox's vertical mode removes the horizontal tab strip and moves the
+// window buttons to the address bar row; ui/silver.css hides Firefox's own strip.
+pref("sidebar.revamp", true);
+pref("sidebar.verticalTabs", true);
+pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
+
+// Restore the last session, but load each tab only when it is first opened.
+pref("browser.startup.page", 3);
+pref("browser.sessionstore.restore_on_demand", true);
+pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
+
+// Profiles are containers. These stores are not split by container, so they must stay off,
+// or one profile would see another's data. Silver keeps its own history and bookmarks.
+pref("permissions.isolateBy.userContext", true);
+pref("privacy.userContext.enabled", true);
+pref("privacy.userContext.ui.enabled", false);
+pref("signon.rememberSignons", false);
+pref("signon.autofillForms", false);
+pref("browser.formfill.enable", false);
+pref("extensions.formautofill.addresses.enabled", false);
+pref("extensions.formautofill.creditCards.enabled", false);
+pref("places.history.enabled", false);
+
+// Google is the default search. No sponsored entries, promotions or Firefox accounts.
+pref("browser.newtabpage.enabled", false);
+pref("browser.startup.homepage", "about:blank");
+pref("browser.topsites.contile.enabled", false);
+pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
+pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+pref("identity.fxaccounts.enabled", false);
+pref("browser.ml.chat.enabled", false);

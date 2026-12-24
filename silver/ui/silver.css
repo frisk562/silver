@@ -1,0 +1,70 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Owned by the lead: layout and shared colours. Modules bring their own sheets and use these variables. */
+:root {
+  --silver-bg: light-dark(#eceef1, #1d1f23);
+  --silver-fg: light-dark(#1c1e21, #e8eaed);
+  --silver-dim: light-dark(#5f656e, #9aa0a8);
+  --silver-hover: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  --silver-active: light-dark(#fff, #34373d);
+  --silver-panel: light-dark(#fff, #26282d);
+  --silver-line: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 14%));
+  --silver-accent: #4a90e2; /* SilverProfileBar sets it to the active profile's colour */
+  --silver-radius: 8px;
+}
+
+/* Firefox's own vertical tab strip stays in the document, because the tab engine needs it. */
+#sidebar-container,
+#sidebar-launcher-splitter,
+#sidebar-button,
+#userContext-icons {
+  display: none !important;
+}
+
+:root:not([privatebrowsingmode]) #navigator-toolbox {
+  background: var(--silver-bg) !important;
+  color: var(--silver-fg) !important;
+}
+
+#silver-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 240px;
+  min-height: 0;
+  background: var(--silver-bg);
+  color: var(--silver-fg);
+  border-inline-end: 1px solid var(--silver-line);
+  font: menu;
+  user-select: none;
+
+  &[hidden],
+  :root[inDOMFullscreen] & {
+    display: none;
+  }
+}
+
+#silver-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  position: relative;
+}
+
+#silver-page {
+  height: 100%;
+  overflow: hidden auto;
+}
+
+#silver-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
