@@ -1,0 +1,32 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/** Owned by the lead. Wires modules together; modules never import this. */
+import { SilverProfiles } from "resource://silver/core/SilverProfiles.sys.mjs";
+import { SilverSuspender } from "resource://silver/core/SilverSuspender.sys.mjs";
+import { SilverTabs } from "resource://silver/core/SilverTabs.sys.mjs";
+
+const run = (name, fn) => {
+  try {
+    fn();
+  } catch (e) {
+    console.error(`Silver: ${name} failed`, e);
+  }
+};
+
+export const SilverStartup = {
+  init() {
+    run("profiles", () => SilverProfiles.init());
+  },
+  initWindow(win) {
+    const { document } = win;
+    if (document.documentElement.getAttribute("windowtype") !== "navigator:browser" || win.silver) {
+      return;
+    }
+    win.silver = {};
+    run("profiles window", () => SilverProfiles.initWindow(win));
+    run("tabs", () => (win.silver.tabs = SilverTabs.for(win)));
+    run("suspender", () => SilverSuspender.start(win));
+  },
+};

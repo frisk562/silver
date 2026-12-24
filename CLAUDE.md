@@ -11,3 +11,5 @@ Lightweight desktop browser: a Firefox/Gecko fork for macOS and Windows. Read PL
 - Marionette sets `navigator.webdriver`, so never use it for Google sign-in checks. Those are done by hand.
 - Paths can contain spaces: always quote them.
 - Ask the user before creating or pushing to any remote repo.
+- Tests: `python3 tests/run.py [files]` runs `tests/app/*.js` inside the built browser using this checkout's `silver/` sources, so no build is needed. From a worktree: `SILVER_APP="$HOME/.cache/silver/Silver.app/Contents/MacOS/silver" python3 tests/run.py <file>`. Read the docstring in `tests/run.py` first.
+- `silver/` code loads as `resource://silver/<path>`. `core/SilverStartup.sys.mjs` wires modules together.

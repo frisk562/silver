@@ -35,6 +35,13 @@ def sync():
     dest = SRC / "browser" / "branding" / "silver"
     shutil.rmtree(dest, ignore_errors=True)
     shutil.copytree(ENGINE / "branding" / "silver", dest)
+    comp = SRC / "browser" / "components" / "silver"
+    shutil.rmtree(comp, ignore_errors=True)
+    shutil.copytree(ENGINE / "component", comp)
+    shutil.copytree(ROOT / "silver", comp / "src")
+    files = sorted(p.relative_to(comp / "src").as_posix() for p in (comp / "src").rglob("*") if p.is_file() and not p.name.startswith("."))
+    with open(comp / "jar.mn", "a") as jar:
+        jar.writelines(f"  silver/{f} (src/{f})\n" for f in files)
     for p in sorted((ENGINE / "patches").glob("*.patch")):
         sh("git", "apply", p, cwd=SRC)
     (CACHE / "mozconfig").write_text((ENGINE / "mozconfig.common").read_text() + f"\nmk_add_options MOZ_OBJDIR={OBJ}\n")

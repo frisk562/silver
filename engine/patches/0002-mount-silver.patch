@@ -1,0 +1,13 @@
+diff --git a/browser/components/moz.build b/browser/components/moz.build
+index f9ac509165..f502931fe5 100644
+--- a/browser/components/moz.build
++++ b/browser/components/moz.build
+@@ -83,7 +83,7 @@ DIRS += [
+     "widgets",
+ ]
+ 
+-DIRS += ["build"]
++DIRS += ["build", "silver"]
+ 
+ if CONFIG["MOZ_SELECTABLE_PROFILES"]:
+     DIRS += ["profiles"]
