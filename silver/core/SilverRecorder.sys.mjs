@@ -5,7 +5,7 @@
 /**
  * Records top-level http and https visits into the store of the TAB's profile.
  * One visit per page load: the visit is saved when the load stops, so the title is usually there.
- * SilverStore.addVisit counts every call, so a title that arrives later is not saved again.
+ * A title that arrives or changes later only updates the entry.
  * Private windows record nothing and never open a store.
  */
 
@@ -19,6 +19,9 @@ const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
 // Per browser: the page being loaded, and the last URL seen (to tell hash changes apart).
 const pending = new WeakMap();
 const lastUrl = new WeakMap();
+
+// Tabs that are unloaded or loading their saved page again. That is not a visit.
+const restoring = new WeakSet();
 
 function cleanUrl(spec) {
   try {
@@ -39,13 +42,12 @@ function withoutHash(url) {
   return i === -1 ? url : url.slice(0, i);
 }
 
-function save(browser) {
+function save(browser, title = browser.contentTitle ?? "") {
   const entry = pending.get(browser);
   if (!entry) {
     return;
   }
   pending.delete(browser);
-  const title = browser.contentTitle ?? "";
   SilverStore.for(entry.profileId)
     .addVisit({ url: entry.url, title, time: entry.time })
     .catch(e => console.error("Silver: could not save visit", e));
@@ -83,7 +85,7 @@ export const SilverRecorder = {
         const reload = Ci.nsIWebProgressListener.LOCATION_CHANGE_RELOAD !== undefined &&
           !!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_RELOAD);
         // Restored, not yet loaded tabs show the old page again: that is not a visit.
-        if (!tab || errorPage || reload || tab.hasAttribute("pending")) {
+        if (!tab || errorPage || reload || tab.hasAttribute("pending") || restoring.has(tab)) {
           return;
         }
         const profile = SilverProfiles.forTab(tab);
@@ -92,7 +94,8 @@ export const SilverRecorder = {
         }
         pending.set(browser, { url, profileId: profile.id, time: Date.now() });
         if (sameDocument) {
-          save(browser);
+          // The page still carries the previous title; the new one follows as a title change.
+          save(browser, "");
         }
       },
       onStateChange(browser, webProgress, _request, stateFlags) {
@@ -106,12 +109,34 @@ export const SilverRecorder = {
         }
       },
     };
+    const onTitle = event => {
+      const browser = event.target;
+      const tab = gBrowser.getTabForBrowser?.(browser);
+      const url = lastUrl.get(browser);
+      const profile = tab && !pending.has(browser) && !tab.hasAttribute("pending") ? SilverProfiles.forTab(tab) : null;
+      if (url && profile && cleanUrl(browser.currentURI.spec) === url) {
+        SilverStore.for(profile.id)
+          .setTitle(url, browser.contentTitle)
+          .catch(e => console.error("Silver: could not save title", e));
+      }
+    };
+    gBrowser.tabpanels.addEventListener("pagetitlechanged", onTitle);
+    const onRestoring = event => restoring.add(event.target);
+    const onRestored = event => restoring.delete(event.target);
+    const { tabContainer } = gBrowser;
+    tabContainer.addEventListener("TabBrowserDiscarded", onRestoring);
+    tabContainer.addEventListener("SSTabRestoring", onRestoring);
+    tabContainer.addEventListener("SSTabRestored", onRestored);
     const onTabClose = event => save(event.target.linkedBrowser);
     gBrowser.addTabsProgressListener(listener);
     gBrowser.tabContainer.addEventListener("TabClose", onTabClose);
     win.addEventListener("unload", () => {
       gBrowser.removeTabsProgressListener(listener);
-      gBrowser.tabContainer.removeEventListener("TabClose", onTabClose);
+      gBrowser.tabpanels.removeEventListener("pagetitlechanged", onTitle);
+      tabContainer.removeEventListener("TabClose", onTabClose);
+      tabContainer.removeEventListener("TabBrowserDiscarded", onRestoring);
+      tabContainer.removeEventListener("SSTabRestoring", onRestoring);
+      tabContainer.removeEventListener("SSTabRestored", onRestored);
       for (const tab of gBrowser.tabs) {
         save(tab.linkedBrowser);
       }

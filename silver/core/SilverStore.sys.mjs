@@ -174,6 +174,15 @@ class ProfileStore {
     );
   }
 
+  /** Corrects the title of a page already in history. Does not count as a visit. */
+  async setTitle(url, title) {
+    if (!title) {
+      return;
+    }
+    const conn = await this.#db();
+    await conn.executeCached("UPDATE history SET title = ?2 WHERE url = ?1", [url, String(title)]);
+  }
+
   async searchHistory(query, limit = 20) {
     const conn = await this.#db();
     const q = escapeLike(String(query ?? "").trim());

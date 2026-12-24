@@ -85,3 +85,28 @@ gBrowser.selectedTab = tb2;
 await SilverKeys.run(window, "bookmark.add");
 await waitFor(async () => (await marks(B, "lib-bm-b")).length === 1, "bookmark.add saves into the active profile");
 assert.equal((await marks(A, "lib-bm-b")).length, 0, "and not into the other profile");
+
+// A page that changes its address without loading gets its own title, not the previous page's.
+{
+  const { SilverSuspender } = imp("core/SilverSuspender.sys.mjs");
+  const { SilverStore: Store } = imp("core/SilverStore.sys.mjs");
+  const { SilverProfiles: Profiles } = imp("core/SilverProfiles.sys.mjs");
+  const me = Profiles.active(window);
+  const entry = async end => (await Store.for(me.id).recentHistory(100)).find(r => r.url.endsWith(end));
+  const spa = gBrowser.addTab(BASE + "/spa.html", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+  await waitFor(async () => (await entry("/spa.html?second"))?.title === "Second", "late title is saved");
+  assert.equal((await entry("/spa.html")).title, "First", "the first page keeps its title");
+  assert.equal((await entry("/spa.html?second")).visits, 1, "a title change is not a visit");
+
+  // Loading an unloaded tab again is not a new visit.
+  const idle = await openTab(BASE + "/form.html?idle", me.containerId);
+  await waitFor(() => entry("?idle"), "visit saved");
+  await SilverSuspender.unload(idle, { force: true });
+  gBrowser.selectedTab = idle;
+  await waitFor(() => !idle.hasAttribute("pending") && !idle.hasAttribute("busy") && idle.linkedPanel, "reloaded");
+  await sleep(1000);
+  assert.equal((await entry("?idle")).visits, 1, "reloading an unloaded tab is not a visit");
+  idle.linkedBrowser.loadURI(Services.io.newURI(BASE + "/form.html?after"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+  await waitFor(() => entry("?after"), "the next page in that tab is recorded again");
+  gBrowser.removeTab(spa);
+}
