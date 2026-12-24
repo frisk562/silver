@@ -23,6 +23,8 @@ let d = dialog();
 assert.ok(d, "editor opens");
 d.querySelector(".silver-name").value = "  Work  ";
 swatches()[2].click();
+const shown = [...swatches()].map(s => getComputedStyle(s).backgroundColor);
+assert.equal(new Set(shown).size, shown.length, "every swatch shows its own colour");
 const workColor = swatches()[2].dataset.color;
 d.querySelector(".silver-icon-choice").click();
 d.querySelector(".silver-save").click();
@@ -33,6 +35,7 @@ assert.ok(ui.overlay.querySelector(".silver-signin"), "Google sign-in is offered
 ui.overlay.querySelector(".silver-notnow").click();
 assert.equal(ui.overlay.querySelectorAll(".silver-scrim").length, 0, "Not now closes the offer");
 assert.ok(buttonFor(work.id), "the bar shows the new profile");
+assert.equal(activeId(), work.id, "a new profile is switched to");
 
 // 3. Validation: errors are shown and nothing is saved. Esc cancels, Enter saves.
 let count = SilverProfiles.list().length;
@@ -41,6 +44,7 @@ d = dialog();
 d.querySelector(".silver-name").value = "   ";
 d.querySelector(".silver-save").click();
 assert.ok(d.querySelector(".silver-error").textContent.includes("1 to 40"), "empty name refused");
+assert.equal(d.querySelector(".silver-name").getAttribute("aria-invalid"), "true", "the bad field is marked");
 d.querySelector(".silver-name").value = "x".repeat(41);
 d.querySelector(".silver-save").click();
 assert.ok(d.querySelector(".silver-error").textContent.includes("1 to 40"), "41 characters refused");
@@ -103,10 +107,11 @@ key(dialog(), "Escape");
 // 8. Google sign-in opens in the profile's container, after switching to it.
 const realAdd = gBrowser.addTab;
 const opened = [];
+let signInTab = null;
 gBrowser.addTab = (uri, options = {}) => {
   if (uri.startsWith("https://accounts.google.com/")) {
     opened.push({ uri, userContextId: options.userContextId });
-    return null;
+    return (signInTab = realAdd.call(gBrowser, "about:blank", options));
   }
   return realAdd.call(gBrowser, uri, options);
 };
@@ -118,6 +123,7 @@ try {
 assert.equal(opened, [{ uri: GOOGLE, userContextId: SilverProfiles.get(work.id).containerId }],
   "sign-in opens in the profile's container");
 assert.equal(activeId(), work.id, "the profile is switched to first");
+assert.ok(signInTab.selected, "the sign-in tab is in front");
 
 // 9. Remove asks first, keeps the profile when declined, and refuses the last one.
 const asked = [];

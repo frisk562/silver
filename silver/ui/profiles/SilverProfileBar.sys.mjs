@@ -37,7 +37,7 @@ function validate({ name = "", icon = "", color = "" } = {}) {
   }
   const glyph = String(icon).trim();
   const graphemes = [...new Intl.Segmenter().segment(glyph)];
-  if (graphemes.length !== 1 || !/\p{Extended_Pictographic}/u.test(glyph)) {
+  if (graphemes.length !== 1 || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(glyph)) {
     errors.icon = "Pick one emoji for the icon.";
   }
   const hex = String(color).trim().toLowerCase();
@@ -146,6 +146,7 @@ function showEditor(st, id) {
     "aria-label": `Colour ${hex}`, title: `Colour ${hex}`,
     onclick: () => setColor(hex),
   }));
+  swatches.forEach((s, i) => (s.style.background = COLOURS[i]));
 
   const sync = () => {
     for (const b of iconButtons) {
@@ -168,8 +169,8 @@ function showEditor(st, id) {
 
   const showErrors = errors => {
     error.textContent = Object.values(errors).join(" ");
-    nameInput.toggleAttribute("aria-invalid", !!errors.name);
-    iconInput.toggleAttribute("aria-invalid", !!errors.icon);
+    nameInput.setAttribute("aria-invalid", String(!!errors.name));
+    iconInput.setAttribute("aria-invalid", String(!!errors.icon));
     (errors.name ? nameInput : iconInput).focus();
   };
   let handle = null;
@@ -186,6 +187,7 @@ function showEditor(st, id) {
       } else {
         const created = SilverProfiles.create(res.value);
         handle.close();
+        SilverProfiles.switchTo(win, created.id);
         showSignIn(st, created);
       }
     } catch (e) {
@@ -360,7 +362,7 @@ export const SilverProfileBar = {
       return;
     }
     SilverProfiles.switchTo(win, id);
-    win.gBrowser.addTab(GOOGLE_URL, {
+    win.gBrowser.selectedTab = win.gBrowser.addTab(GOOGLE_URL, {
       userContextId: profile.containerId,
       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
     });
