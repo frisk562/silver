@@ -34,11 +34,14 @@ for (const type of [...SWIPE_TYPES, "wheel"]) {
   window.addEventListener(type, seen);
 }
 
+// The engine pairs direction and sign like this (widget/SwipeTracker.cpp): right is negative, left is positive.
+const directionOf = delta => (delta < 0 ? SimpleGestureEvent.DIRECTION_RIGHT : SimpleGestureEvent.DIRECTION_LEFT);
+
 function gesture(type, props = {}) {
   const e = new CustomEvent(type, { bubbles: true, cancelable: true });
   Object.defineProperties(e, {
-    DIRECTION_LEFT: { value: 1 },
-    DIRECTION_RIGHT: { value: 2 },
+    DIRECTION_LEFT: { value: SimpleGestureEvent.DIRECTION_LEFT },
+    DIRECTION_RIGHT: { value: SimpleGestureEvent.DIRECTION_RIGHT },
   });
   Object.assign(e, props);
   return e;
@@ -80,8 +83,8 @@ reached.length = 0;
 {
   const e = mayStart();
   assert.ok(e.defaultPrevented, "MayStart is prevented");
-  assert.equal(e.allowedDirections & e.DIRECTION_LEFT, e.DIRECTION_LEFT, "next is allowed at the first");
-  assert.equal(e.allowedDirections & e.DIRECTION_RIGHT, 0, "previous is not allowed at the first");
+  assert.equal(e.allowedDirections & e.DIRECTION_RIGHT, e.DIRECTION_RIGHT, "next is allowed at the first");
+  assert.equal(e.allowedDirections & e.DIRECTION_LEFT, 0, "previous is not allowed at the first");
   // Pass the gesture on its own so the test state stays clean.
   fire("MozSwipeGestureEnd", {});
   await waitFor(settled, "clean after probe");
@@ -98,7 +101,7 @@ assert.equal(reached.length, 0, "no swipe event reaches the window");
   assert.ok(ui.page.style.transform.startsWith("translateX("), "page moves with the fingers");
   fire("MozSwipeGestureUpdate", { delta: -0.7 });
   await sleep(40);
-  fire("MozSwipeGesture", { direction: 1 });
+  fire("MozSwipeGesture", { direction: directionOf(-1) });
   fire("MozSwipeGestureEnd", {});
   await waitFor(() => activeId() === list[1].id, "full swipe reaches the next profile");
   await waitFor(settled, "preview removed after a full swipe");
@@ -115,6 +118,16 @@ assert.equal(reached.length, 0, "no swipe event reaches the window");
   assert.equal(switches.length, 1, "cancelled swipe does not switch");
 }
 
+// The page and the switch go the same way, for both directions.
+{
+  await swipe([0.3, 0.8], directionOf(1));
+  await waitFor(() => activeId() === first.id, "positive movement goes to the previous profile");
+  await waitFor(settled, "previous swipe settled");
+  await swipe([-0.3, -0.8], directionOf(-1));
+  await waitFor(() => activeId() === list[1].id, "negative movement goes to the next profile");
+  await waitFor(settled, "next swipe settled");
+}
+
 // At the last profile, moving toward next is not allowed: rubber band only.
 SilverProfiles.switchTo(window, last.id);
 await waitFor(() => activeId() === last.id, "start at last profile");
@@ -122,15 +135,15 @@ await waitFor(settled, "settled at last");
 switches.length = 0;
 {
   const e = mayStart();
-  assert.equal(e.allowedDirections & e.DIRECTION_LEFT, 0, "next is not allowed at the last");
-  assert.equal(e.allowedDirections & e.DIRECTION_RIGHT, e.DIRECTION_RIGHT, "previous is allowed at the last");
+  assert.equal(e.allowedDirections & e.DIRECTION_RIGHT, 0, "next is not allowed at the last");
+  assert.equal(e.allowedDirections & e.DIRECTION_LEFT, e.DIRECTION_LEFT, "previous is allowed at the last");
   fire("MozSwipeGestureStart", {});
   fire("MozSwipeGestureUpdate", { delta: -1 });
   await sleep(40);
   assert.equal(previews(), 0, "no preview past the last profile");
   const x = parseFloat(ui.page.style.transform.match(/-?[\d.]+/)?.[0] ?? "0");
   assert.ok(Math.abs(x) < ui.viewport.clientWidth * 0.5, "only a small rubber band past the end");
-  fire("MozSwipeGesture", { direction: 1 });
+  fire("MozSwipeGesture", { direction: directionOf(-1) });
   fire("MozSwipeGestureEnd", {});
   await waitFor(settled, "rubber band returns");
   assert.equal(activeId(), last.id, "no switch past the last profile");

@@ -9,14 +9,15 @@ import { SilverSidebar } from "resource://silver/ui/sidebar/SilverSidebar.sys.mj
 import { addSheet, el } from "resource://silver/ui/SilverUI.sys.mjs";
 
 /**
- * Sign of event.delta while the fingers move left, which brings the next profile in from the right.
- * Checked by hand on a trackpad: if the page moves the wrong way, change this to 1.
+ * true: fingers moving left bring in the next profile from the right, like a page of content.
+ * To be checked by hand on a trackpad; if the page moves the wrong way, change only this.
  */
-const NEXT_DELTA_SIGN = -1;
-/** The gesture direction that means "next" (fingers moving left). */
-const NEXT_DIRECTION = "DIRECTION_LEFT";
-/** The gesture direction that means "previous". */
-const PREVIOUS_DIRECTION = "DIRECTION_RIGHT";
+const FINGERS_LEFT_IS_NEXT = true;
+// The engine (widget/SwipeTracker.cpp) always pairs DIRECTION_RIGHT with negative delta, and both with
+// fingers moving left. Keep the pair together, or the page follows one way and the profile switches the other.
+const NEXT_DELTA_SIGN = FINGERS_LEFT_IS_NEXT ? -1 : 1;
+const NEXT_DIRECTION = FINGERS_LEFT_IS_NEXT ? "DIRECTION_RIGHT" : "DIRECTION_LEFT";
+const PREVIOUS_DIRECTION = FINGERS_LEFT_IS_NEXT ? "DIRECTION_LEFT" : "DIRECTION_RIGHT";
 /** Sign of a Shift+wheel delta that means "next". */
 const WHEEL_NEXT_SIGN = 1;
 /** Shift+wheel events closer together than this are one flick: one step. */
@@ -174,7 +175,8 @@ function resetVisual(win, st) {
 function glide(win, st, pageTo, previewTo, onDone) {
   const { page } = win.silver.ui;
   const preview = st.preview;
-  if (reduced(win)) {
+  // The engine already moves the last part after the fingers lift, so often nothing is left to animate.
+  if (reduced(win) || Math.abs(pageTo - st.pageX) < 2) {
     setPos(win, st, pageTo, previewTo);
     onDone();
     return;
