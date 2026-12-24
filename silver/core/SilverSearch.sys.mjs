@@ -33,7 +33,8 @@ function addressFor(text) {
     candidate = text;
   } else if (/^localhost:\d+(?:[/?#]|$)/i.test(text)) {
     candidate = "http://" + text;
-  } else if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#].*)?$/i.test(text)) {
+  } else if (/^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:[/?#].*)?$/iu.test(text)) {
+    // Ends in a name or is a full IP address, so "3.5" stays a search.
     candidate = "https://" + text;
   } else {
     return null;

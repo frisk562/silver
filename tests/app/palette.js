@@ -109,28 +109,35 @@ await waitFor(() => opened.linkedBrowser.currentURI.spec === target, "new tab lo
 assert.ok(overlay.querySelector(".silver-palette-backdrop").hidden, "palette closes after Enter");
 
 // A tab entry switches to that tab.
-gBrowser.selectedTab = tabA;
-assert.ok(gBrowser.selectedTab === tabA, "direct selection of tabA works: " + gBrowser.selectedTab.label);
-gBrowser.selectedTab = opened;
 SilverKeys.run(window, "palette.open");
-await waitFor(() => !overlay.querySelector(".silver-palette-backdrop").hidden, "palette reopens");
 type(token);
-await waitFor(() => options().some(o => kindText(o) === "Tab"), "tab entry shown");
-const tabIndex = options().findIndex(o => kindText(o) === "Tab");
-for (let i = 0; i < tabIndex; i++) {
-  key("ArrowDown");
-}
-assert.equal(input().getAttribute("aria-activedescendant"), options()[tabIndex].id, "tab option is selected: " + options().map(kindText).join(",") + " idx " + tabIndex);
+await waitFor(() => options()[0]?.textContent.startsWith(token + " tab"), "tab entry comes first");
 key("Enter");
-assert.ok(gBrowser.selectedTab === tabA, "selected after Enter: " + gBrowser.selectedTab.label + " vs " + tabA.label + " in " + gBrowser.tabs.includes(tabA) + " connected " + tabA.isConnected + " hidden " + tabA.hidden + " palette hidden " + overlay.querySelector(".silver-palette-backdrop").hidden + " uri " + tabA.linkedBrowser.currentURI.spec);
 await waitFor(() => gBrowser.selectedTab === tabA, "Enter on a tab entry switches to it");
+
+// Typing and pressing Enter at once acts on what was typed, not on the list from before.
+gBrowser.selectedTab = tabA;
+SilverKeys.run(window, "palette.open");
+await waitFor(() => options().length > 1 && kindText(options()[0]) === "Tab", "recent tabs are listed");
+const quick = BASE + "/quick-" + token + ".html";
+type(quick);
+key("Enter");
+await waitFor(() => gBrowser.selectedBrowser.currentURI.spec === quick, "a quick Enter opens the typed address");
+
+// about: pages can be typed.
+SilverKeys.run(window, "palette.open");
+type("about:support");
+key("Enter");
+await waitFor(() => gBrowser.selectedBrowser.currentURI.spec === "about:support", "about: pages open");
+assert.ok(!(await SilverSearch.query(window, "3.5")).some(r => r.kind === "url"), "a number is not an address");
+gBrowser.selectedTab = tabA;
 
 // Escape closes and returns focus to the page.
 SilverKeys.run(window, "palette.open");
 await waitFor(() => !overlay.querySelector(".silver-palette-backdrop").hidden, "palette reopens for Escape");
 key("Escape");
 assert.ok(overlay.querySelector(".silver-palette-backdrop").hidden, "Escape closes the palette");
-assert.notEqual(document.activeElement, input(), "focus leaves the palette");
+assert.ok(document.activeElement !== input(), "focus leaves the palette");
 
 // palette.location: filled with the current address, selected, and Enter loads in the current tab.
 const current = gBrowser.selectedTab;

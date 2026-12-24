@@ -45,8 +45,9 @@ function createPalette(win) {
   let results = [];
   let index = 0;
   let pointer = null;
+  let latest = Promise.resolve(); // settles when the results match what was typed
 
-  const isAccel = e => (win.AppConstants?.platform === "macosx" ? e.metaKey : e.ctrlKey);
+  const isAccel = e => (Services.appinfo.OS === "Darwin" ? e.metaKey : e.ctrlKey);
 
   const input = el(doc, "input", {
     type: "text",
@@ -57,7 +58,7 @@ function createPalette(win) {
     "aria-controls": "silver-palette-list",
     autocomplete: "off",
     spellcheck: "false",
-    oninput: () => refresh(),
+    oninput: () => update(),
     onkeydown: e => onKey(e),
   });
   const list = el(doc, "ul", {
@@ -86,6 +87,7 @@ function createPalette(win) {
   }
 
   function focusPage() {
+    input.blur();
     win.gBrowser?.selectedBrowser?.focus();
   }
 
@@ -159,6 +161,22 @@ function createPalette(win) {
     render();
   }
 
+  function update() {
+    latest = refresh();
+  }
+
+  /** Enter may come before the results do. Acting on the older list would open the wrong thing. */
+  async function chooseWhenReady(forceNew) {
+    let waited;
+    do {
+      waited = latest;
+      await waited;
+    } while (waited !== latest);
+    if (open) {
+      choose(index, forceNew);
+    }
+  }
+
   function move(step) {
     if (!results.length) {
       return;
@@ -169,10 +187,11 @@ function createPalette(win) {
 
   function onPointerMove(e) {
     // Only a real move selects; a list that re-renders under a still mouse does not.
-    if (pointer && pointer.x === e.screenX && pointer.y === e.screenY) {
+    const still = !pointer || (pointer.x === e.screenX && pointer.y === e.screenY);
+    pointer = { x: e.screenX, y: e.screenY };
+    if (still) {
       return;
     }
-    pointer = { x: e.screenX, y: e.screenY };
     const option = e.target.closest?.("[role=option]");
     if (option && Number(option.dataset.index) !== index) {
       index = Number(option.dataset.index);
@@ -198,7 +217,7 @@ function createPalette(win) {
         move(e.shiftKey ? -1 : 1);
         break;
       case "Enter":
-        choose(index, isAccel(e));
+        chooseWhenReady(isAccel(e));
         break;
       case "Escape":
         close();
@@ -228,9 +247,11 @@ function createPalette(win) {
       return;
     }
     const profile = SilverProfiles.active(win);
-    const principal = Services.scriptSecurityManager.createNullPrincipal({
-      userContextId: profile?.containerId ?? 0,
-    });
+    // Only a typed address can be an about: page, and those refuse to load for anyone but the browser itself.
+    const principal =
+      entry.kind === "url" && entry.url.startsWith("about:")
+        ? Services.scriptSecurityManager.getSystemPrincipal()
+        : Services.scriptSecurityManager.createNullPrincipal({ userContextId: profile?.containerId ?? 0 });
     const newTab = forceNew || mode === "new";
     setOpen(false);
     results = [];
@@ -252,7 +273,8 @@ function createPalette(win) {
     if (mode === "location") {
       input.select();
     }
-    refresh();
+    pointer = null;
+    update();
   }
 
   const profileObserver = {
