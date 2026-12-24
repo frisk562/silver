@@ -4,7 +4,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Memory benchmark: Silver against Google Chrome, total private memory of each browser's whole process tree.
 
-    python3 tools/bench/bench.py [--tabs 1,10,30] [--browsers silver,chrome] [--idle-minutes 10]
+    python3 tools/bench/bench.py [--tabs 1,10,30] [--browsers silver,chrome] [--idle-minutes 12]
                                  [--settle 30] [--runs 1] [--page-timeout 45] [--json out.json]
 
 Silver is started from tests/run.py's Browser (headed, built UI). Its path comes from SILVER_APP, the same
@@ -13,7 +13,7 @@ variable tests/run.py uses, or dist/ in this checkout. Chrome is found in its st
 Growth mode: one browser per run and profile. The first N pages of pages.txt are opened for each N in --tabs
 (1, then 10, then 30), so the browser grows. Each count is measured as "loaded" after --settle seconds.
 After the largest count, the browser idles for --idle-minutes and is measured again as "idle". Silver
-suspends background tabs after 10 minutes, so "idle" only shows its benefit when --idle-minutes is 10 or more.
+suspends background tabs after 10 minutes, checking once a minute, so "idle" only shows the full benefit from about 12 minutes.
 
 Each browser gets a fresh temporary profile. Only processes this script started are ever closed.
 """
@@ -48,6 +48,7 @@ const done = arguments[arguments.length - 1];
 (async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const t = gBrowser.addTab(url, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+  gBrowser.selectedTab = t; // the DevTools call used for Chrome brings new tabs to the front too
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     await sleep(250);
@@ -266,7 +267,7 @@ def main():
         description="Memory benchmark: Silver against Chrome. See the module docstring for the growth mode.")
     parser.add_argument("--tabs", default="1,10,30", help="comma-separated tab counts; the browser grows through them")
     parser.add_argument("--browsers", default="silver,chrome")
-    parser.add_argument("--idle-minutes", type=float, default=10, help="idle time before the 'idle' measurement")
+    parser.add_argument("--idle-minutes", type=float, default=12, help="idle time before the 'idle' measurement")
     parser.add_argument("--settle", type=float, default=30, help="seconds to wait after the last page loads")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--page-timeout", type=float, default=45, help="seconds to wait for each page")

@@ -79,6 +79,8 @@ class _RusageInfoV2(ctypes.Structure):
         ("ri_child_interrupt_wkups", ctypes.c_uint64),
         ("ri_child_pageins", ctypes.c_uint64),
         ("ri_child_elapsed_abstime", ctypes.c_uint64),
+        ("ri_diskio_bytesread", ctypes.c_uint64),
+        ("ri_diskio_byteswritten", ctypes.c_uint64),
     ]
 
 
